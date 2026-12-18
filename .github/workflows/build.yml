@@ -1,4 +1,4 @@
-name: Build APK Xung Ba Tam Quoc
+name: Build APK Xung Ba Tam Quoc apk
 
 on:
   push:
