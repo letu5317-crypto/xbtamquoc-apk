@@ -1,0 +1,390 @@
+name: Build APK Xung Ba Tam Quoc
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Install Pillow for Icon
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil
+
+      - name: Accept Android SDK Licenses
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Generate Android Project
+        run: |
+          mkdir -p app/src/main/java/com/xbtamquocchien/app
+          mkdir -p app/src/main/res/mipmap-mdpi
+          mkdir -p app/src/main/res/mipmap-hdpi
+          mkdir -p app/src/main/res/mipmap-xhdpi
+          mkdir -p app/src/main/res/mipmap-xxhdpi
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
+
+          cat << 'EOF' > settings.gradle
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "XungBaTamQuoc"
+          include ':app'
+          EOF
+
+          cat << 'EOF' > build.gradle
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+          }
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m
+          EOF
+
+          keytool -genkeypair -v \
+            -keystore app/release.jks \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias tqc \
+            -storepass tqc2026pass \
+            -keypass tqc2026pass \
+            -dname "CN=XungBaTamQuoc, OU=Game, O=XBTQC, L=Hanoi, S=Hanoi, C=VN"
+
+          cat << 'EOF' > app/build.gradle
+          plugins {
+              id 'com.android.application'
+          }
+          android {
+              namespace 'com.xbtamquocchien.app'
+              compileSdk 34
+              defaultConfig {
+                  applicationId "com.xbtamquocchien.app"
+                  minSdk 23
+                  targetSdk 34
+                  versionCode 2
+                  versionName "1.1"
+              }
+              signingConfigs {
+                  release {
+                      storeFile file("release.jks")
+                      storePassword "tqc2026pass"
+                      keyAlias "tqc"
+                      keyPassword "tqc2026pass"
+                  }
+              }
+              buildTypes {
+                  release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                      shrinkResources false
+                  }
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+              <application
+                  android:label="Xưng Bá Tam Quốc"
+                  android:icon="@mipmap/ic_launcher"
+                  android:hardwareAccelerated="true"
+                  android:largeHeap="true"
+                  android:usesCleartextTraffic="true"
+                  android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="portrait"
+                      android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
+                      android:hardwareAccelerated="true"
+                      android:launchMode="singleTask">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/xbtamquocchien/app/MainActivity.java
+          package com.xbtamquocchien.app;
+
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.graphics.Bitmap;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Build;
+          import android.os.Bundle;
+          import android.os.Message;
+          import android.view.View;
+          import android.view.WindowManager;
+          import android.webkit.CookieManager;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebResourceError;
+          import android.webkit.WebResourceRequest;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import android.widget.Toast;
+
+          public class MainActivity extends Activity {
+              private static final String GAME_URL = "https://xbtamquocchien.com/";
+              private WebView webView;
+              private long lastBackPress = 0;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                      WindowManager.LayoutParams lp = getWindow().getAttributes();
+                      lp.layoutInDisplayCutoutMode =
+                              WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                      getWindow().setAttributes(lp);
+                  }
+                  applyFullscreen();
+
+                  webView = new WebView(this);
+                  webView.setBackgroundColor(Color.BLACK);
+                  webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+                  webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                  webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+                  }
+
+                  WebSettings s = webView.getSettings();
+                  s.setJavaScriptEnabled(true);
+                  s.setDomStorageEnabled(true);
+                  s.setDatabaseEnabled(true);
+                  s.setCacheMode(WebSettings.LOAD_DEFAULT);
+                  s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setUseWideViewPort(true);
+                  s.setLoadWithOverviewMode(true);
+                  s.setSupportZoom(false);
+                  s.setBuiltInZoomControls(false);
+                  s.setDisplayZoomControls(false);
+                  s.setJavaScriptCanOpenWindowsAutomatically(true);
+                  s.setSupportMultipleWindows(true);
+                  s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+
+                  String ua = s.getUserAgentString();
+                  if (ua != null) {
+                      s.setUserAgentString(ua.replace("; wv", ""));
+                  }
+
+                  CookieManager cm = CookieManager.getInstance();
+                  cm.setAcceptCookie(true);
+                  cm.setAcceptThirdPartyCookies(webView, true);
+
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                          Uri uri = request.getUrl();
+                          String scheme = uri.getScheme();
+                          if ("http".equals(scheme) || "https".equals(scheme)) {
+                              return false;
+                          }
+                          try {
+                              startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                          } catch (Exception ignored) {
+                          }
+                          return true;
+                      }
+
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          super.onPageFinished(view, url);
+                          CookieManager.getInstance().flush();
+                      }
+
+                      @Override
+                      public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                          if (request != null && request.isForMainFrame()) {
+                              String html = "<html><body style='background:#111;color:#fff;font-family:sans-serif;"
+                                      + "display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;'>"
+                                      + "<h3 style='color:#f5c842;'>Mất kết nối máy chủ</h3>"
+                                      + "<p style='color:#ccc;'>Vui lòng kiểm tra lại mạng Wi-Fi hoặc 4G</p>"
+                                      + "<button onclick=\"location.href='" + GAME_URL + "'\" "
+                                      + "style='padding:12px 28px;font-size:16px;background:#b91c1c;color:#fff;border:none;border-radius:8px;'>Thử kết nối lại</button>"
+                                      + "</body></html>";
+                              view.loadDataWithBaseURL(GAME_URL, html, "text/html", "UTF-8", null);
+                          }
+                      }
+                  });
+
+                  webView.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                          WebView temp = new WebView(view.getContext());
+                          temp.setWebViewClient(new WebViewClient() {
+                              private boolean handled = false;
+                              private void openInMain(WebView v, String url) {
+                                  if (!handled && url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
+                                      handled = true;
+                                      webView.loadUrl(url);
+                                      v.stopLoading();
+                                      v.destroy();
+                                  }
+                              }
+                              @Override
+                              public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                                  openInMain(v, req.getUrl().toString());
+                                  return true;
+                              }
+                              @Override
+                              public void onPageStarted(WebView v, String url, Bitmap favicon) {
+                                  openInMain(v, url);
+                              }
+                          });
+                          WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                          transport.setWebView(temp);
+                          resultMsg.sendToTarget();
+                          return true;
+                      }
+                  });
+
+                  setContentView(webView);
+                  webView.loadUrl(GAME_URL);
+              }
+
+              private void applyFullscreen() {
+                  View decorView = getWindow().getDecorView();
+                  decorView.setSystemUiVisibility(
+                          View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                  | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                  | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                  | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                  | View.SYSTEM_UI_FLAG_FULLSCREEN);
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) {
+                      applyFullscreen();
+                  }
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  if (webView != null) {
+                      webView.onResume();
+                  }
+                  applyFullscreen();
+              }
+
+              @Override
+              protected void onPause() {
+                  if (webView != null) {
+                      webView.onPause();
+                  }
+                  CookieManager.getInstance().flush();
+                  super.onPause();
+              }
+
+              @Override
+              @SuppressWarnings("deprecation")
+              public void onBackPressed() {
+                  long now = System.currentTimeMillis();
+                  if (now - lastBackPress < 2000) {
+                      finish();
+                  } else {
+                      lastBackPress = now;
+                      Toast.makeText(this, "Bấm lần nữa để thoát game", Toast.LENGTH_SHORT).show();
+                  }
+              }
+
+              @Override
+              protected void onDestroy() {
+                  if (webView != null) {
+                      webView.destroy();
+                  }
+                  super.onDestroy();
+              }
+          }
+          EOF
+
+          python3 - << 'EOF'
+          import glob, os
+          from PIL import Image
+
+          imgs = []
+          for ext in ('*.png', '*.jpg', '*.jpeg', '*.webp'):
+              imgs.extend(glob.glob(ext))
+
+          sizes = {
+              'mipmap-mdpi': 48,
+              'mipmap-hdpi': 72,
+              'mipmap-xhdpi': 96,
+              'mipmap-xxhdpi': 144,
+              'mipmap-xxxhdpi': 192,
+          }
+
+          if imgs:
+              img = Image.open(imgs[0]).convert('RGBA')
+              w, h = img.size
+              side = min(w, h)
+              left = (w - side) // 2
+              top = (h - side) // 2
+              sq = img.crop((left, top, left + side, top + side))
+              for folder, sz in sizes.items():
+                  out = sq.resize((sz, sz), Image.LANCZOS)
+                  out.save(f'app/src/main/res/{folder}/ic_launcher.png')
+              print('Da dung anh lam icon:', imgs[0])
+          else:
+              base = Image.new('RGBA', (192, 192), (160, 20, 20, 255))
+              for folder, sz in sizes.items():
+                  base.resize((sz, sz)).save(f'app/src/main/res/{folder}/ic_launcher.png')
+              print('Khong thay anh, dung icon mac dinh')
+          EOF
+
+      - name: Build Release APK
+        run: gradle assembleRelease
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: XungBaTamQuoc-APK
+          path: app/build/outputs/apk/release/app-release.apk
