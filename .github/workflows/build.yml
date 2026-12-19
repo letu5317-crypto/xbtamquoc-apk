@@ -1,44 +1,33 @@
-name: Build APK Xung Ba Tam Quoc apk
+name: Build Xung Ba Tam Quoc APK (Disk Cache)
 
 on:
-  push:
   workflow_dispatch:
+  push:
+    branches: [ main, master ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
           java-version: '17'
+          distribution: 'temurin'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Install Pillow for Icon
+      - name: Generate Android project with Persistent Disk Cache
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq python3-pil
-
-      - name: Accept Android SDK Licenses
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-
-      - name: Generate Android Project
-        run: |
-          mkdir -p app/src/main/java/com/xbtamquocchien/app
-          mkdir -p app/src/main/res/mipmap-mdpi
-          mkdir -p app/src/main/res/mipmap-hdpi
-          mkdir -p app/src/main/res/mipmap-xhdpi
-          mkdir -p app/src/main/res/mipmap-xxhdpi
-          mkdir -p app/src/main/res/mipmap-xxxhdpi
+          mkdir -p app/src/main/java/com/xbtamquoc/app
+          mkdir -p app/src/main/res/values
 
           cat << 'EOF' > settings.gradle
           pluginManagement {
@@ -67,50 +56,55 @@ jobs:
 
           cat << 'EOF' > gradle.properties
           org.gradle.jvmargs=-Xmx2048m
+          android.useAndroidX=false
           EOF
-
-          keytool -genkeypair -v \
-            -keystore app/release.jks \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -alias tqc \
-            -storepass tqc2026pass \
-            -keypass tqc2026pass \
-            -dname "CN=XungBaTamQuoc, OU=Game, O=XBTQC, L=Hanoi, S=Hanoi, C=VN"
 
           cat << 'EOF' > app/build.gradle
           plugins {
               id 'com.android.application'
           }
           android {
-              namespace 'com.xbtamquocchien.app'
+              namespace 'com.xbtamquoc.app'
               compileSdk 34
+
               defaultConfig {
-                  applicationId "com.xbtamquocchien.app"
-                  minSdk 23
+                  applicationId "com.xbtamquoc.app"
+                  minSdk 21
                   targetSdk 34
                   versionCode 2
-                  versionName "1.1"
+                  versionName "2.0"
               }
+
               signingConfigs {
                   release {
-                      storeFile file("release.jks")
-                      storePassword "tqc2026pass"
-                      keyAlias "tqc"
-                      keyPassword "tqc2026pass"
+                      storeFile file("release.keystore")
+                      storePassword "xbtamquoc"
+                      keyAlias "xbtamquoc"
+                      keyPassword "xbtamquoc"
                   }
               }
+
               buildTypes {
                   release {
                       signingConfig signingConfigs.release
                       minifyEnabled false
-                      shrinkResources false
                   }
               }
+
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
               }
           }
+          EOF
+
+          cat << 'EOF' > app/src/main/res/values/styles.xml
+          <resources>
+              <style name="AppTheme" parent="android:Theme.DeviceDefault.NoActionBar.Fullscreen">
+                  <item name="android:windowBackground">@android:color/black</item>
+                  <item name="android:windowFullscreen">true</item>
+              </style>
+          </resources>
           EOF
 
           cat << 'EOF' > app/src/main/AndroidManifest.xml
@@ -122,17 +116,16 @@ jobs:
               <application
                   android:label="Xưng Bá Tam Quốc"
                   android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:usesCleartextTraffic="true"
                   android:hardwareAccelerated="true"
                   android:largeHeap="true"
-                  android:usesCleartextTraffic="true"
-                  android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                  android:theme="@style/AppTheme">
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
                       android:screenOrientation="portrait"
-                      android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize|uiMode"
-                      android:hardwareAccelerated="true"
-                      android:launchMode="singleTask">
+                      android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
@@ -142,190 +135,390 @@ jobs:
           </manifest>
           EOF
 
-          cat << 'EOF' > app/src/main/java/com/xbtamquocchien/app/MainActivity.java
-          package com.xbtamquocchien.app;
+          cat << 'EOF' > app/src/main/java/com/xbtamquoc/app/MainActivity.java
+          package com.xbtamquoc.app;
 
           import android.app.Activity;
           import android.content.Intent;
-          import android.graphics.Bitmap;
           import android.graphics.Color;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
-          import android.os.Message;
+          import android.view.Gravity;
           import android.view.View;
+          import android.view.WindowInsets;
+          import android.view.WindowInsetsController;
           import android.view.WindowManager;
           import android.webkit.CookieManager;
           import android.webkit.WebChromeClient;
           import android.webkit.WebResourceError;
           import android.webkit.WebResourceRequest;
+          import android.webkit.WebResourceResponse;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
+          import android.widget.Button;
+          import android.widget.FrameLayout;
+          import android.widget.LinearLayout;
+          import android.widget.ProgressBar;
+          import android.widget.TextView;
           import android.widget.Toast;
+
+          import java.io.File;
+          import java.io.FileInputStream;
+          import java.io.FileOutputStream;
+          import java.io.InputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.security.MessageDigest;
+          import java.util.Arrays;
+          import java.util.Comparator;
+          import java.util.HashMap;
+          import java.util.Locale;
+          import java.util.Map;
 
           public class MainActivity extends Activity {
               private static final String GAME_URL = "https://xbtamquocchien.com/";
+              private static final long MAX_CACHE_BYTES = 600L * 1024L * 1024L;
+              private static final long TRIM_TARGET_BYTES = 450L * 1024L * 1024L;
+
               private WebView webView;
+              private ProgressBar loadingBar;
+              private LinearLayout errorLayout;
+              private File cacheDir;
+              private String userAgent;
               private long lastBackPress = 0;
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
-
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                      WindowManager.LayoutParams lp = getWindow().getAttributes();
-                      lp.layoutInDisplayCutoutMode =
-                              WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-                      getWindow().setAttributes(lp);
-                  }
-                  applyFullscreen();
+
+                  cacheDir = new File(getFilesDir(), "game_cache");
+                  if (!cacheDir.exists()) cacheDir.mkdirs();
+                  new Thread(this::trimCacheIfNeeded).start();
+
+                  FrameLayout root = new FrameLayout(this);
+                  root.setBackgroundColor(Color.BLACK);
 
                   webView = new WebView(this);
                   webView.setBackgroundColor(Color.BLACK);
                   webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-                  webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-                  webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
+                  root.addView(webView, new FrameLayout.LayoutParams(
+                          FrameLayout.LayoutParams.MATCH_PARENT,
+                          FrameLayout.LayoutParams.MATCH_PARENT));
 
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
-                  }
+                  loadingBar = new ProgressBar(this);
+                  FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                          FrameLayout.LayoutParams.WRAP_CONTENT,
+                          FrameLayout.LayoutParams.WRAP_CONTENT,
+                          Gravity.CENTER);
+                  root.addView(loadingBar, lp);
 
+                  errorLayout = buildErrorLayout();
+                  errorLayout.setVisibility(View.GONE);
+                  root.addView(errorLayout, new FrameLayout.LayoutParams(
+                          FrameLayout.LayoutParams.MATCH_PARENT,
+                          FrameLayout.LayoutParams.MATCH_PARENT));
+
+                  setContentView(root);
+                  applyImmersiveMode();
+                  setupWebView();
+                  webView.loadUrl(GAME_URL);
+              }
+
+              private LinearLayout buildErrorLayout() {
+                  LinearLayout box = new LinearLayout(this);
+                  box.setOrientation(LinearLayout.VERTICAL);
+                  box.setGravity(Gravity.CENTER);
+                  box.setBackgroundColor(Color.parseColor("#111318"));
+                  box.setPadding(60, 60, 60, 60);
+
+                  TextView msg = new TextView(this);
+                  msg.setText("Không thể kết nối máy chủ.\nKiểm tra mạng hoặc bật 1.1.1.1 rồi thử lại.");
+                  msg.setTextColor(Color.WHITE);
+                  msg.setTextSize(16);
+                  msg.setGravity(Gravity.CENTER);
+                  msg.setPadding(0, 0, 0, 40);
+                  box.addView(msg);
+
+                  Button retryBtn = new Button(this);
+                  retryBtn.setText("Thử kết nối lại");
+                  retryBtn.setOnClickListener(v -> {
+                      errorLayout.setVisibility(View.GONE);
+                      loadingBar.setVisibility(View.VISIBLE);
+                      webView.loadUrl(GAME_URL);
+                  });
+                  box.addView(retryBtn);
+
+                  Button clearBtn = new Button(this);
+                  clearBtn.setText("Xóa cache & tải lại");
+                  clearBtn.setOnClickListener(v -> {
+                      errorLayout.setVisibility(View.GONE);
+                      loadingBar.setVisibility(View.VISIBLE);
+                      Toast.makeText(this, "Đang dọn bộ nhớ đệm...", Toast.LENGTH_SHORT).show();
+                      new Thread(() -> {
+                          clearDiskCache();
+                          runOnUiThread(() -> {
+                              webView.clearCache(true);
+                              webView.loadUrl(GAME_URL);
+                          });
+                      }).start();
+                  });
+                  box.addView(clearBtn);
+                  return box;
+              }
+
+              private void setupWebView() {
                   WebSettings s = webView.getSettings();
                   s.setJavaScriptEnabled(true);
                   s.setDomStorageEnabled(true);
                   s.setDatabaseEnabled(true);
                   s.setCacheMode(WebSettings.LOAD_DEFAULT);
                   s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
                   s.setUseWideViewPort(true);
                   s.setLoadWithOverviewMode(true);
-                  s.setSupportZoom(false);
-                  s.setBuiltInZoomControls(false);
-                  s.setDisplayZoomControls(false);
                   s.setJavaScriptCanOpenWindowsAutomatically(true);
-                  s.setSupportMultipleWindows(true);
-                  s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
-
-                  String ua = s.getUserAgentString();
-                  if (ua != null) {
-                      s.setUserAgentString(ua.replace("; wv", ""));
-                  }
+                  userAgent = s.getUserAgentString();
 
                   CookieManager cm = CookieManager.getInstance();
                   cm.setAcceptCookie(true);
                   cm.setAcceptThirdPartyCookies(webView, true);
 
+                  webView.setWebChromeClient(new WebChromeClient());
                   webView.setWebViewClient(new WebViewClient() {
                       @Override
-                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                          Uri uri = request.getUrl();
-                          String scheme = uri.getScheme();
-                          if ("http".equals(scheme) || "https".equals(scheme)) {
-                              return false;
-                          }
-                          try {
-                              startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                          } catch (Exception ignored) {
-                          }
-                          return true;
-                      }
-
-                      @Override
                       public void onPageFinished(WebView view, String url) {
-                          super.onPageFinished(view, url);
-                          CookieManager.getInstance().flush();
+                          loadingBar.setVisibility(View.GONE);
                       }
 
                       @Override
                       public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                          if (request != null && request.isForMainFrame()) {
-                              String html = "<html><body style='background:#111;color:#fff;font-family:sans-serif;"
-                                      + "display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;margin:0;'>"
-                                      + "<h3 style='color:#f5c842;'>Mất kết nối máy chủ</h3>"
-                                      + "<p style='color:#ccc;'>Vui lòng kiểm tra lại mạng Wi-Fi hoặc 4G</p>"
-                                      + "<button onclick=\"location.href='" + GAME_URL + "'\" "
-                                      + "style='padding:12px 28px;font-size:16px;background:#b91c1c;color:#fff;border:none;border-radius:8px;'>Thử kết nối lại</button>"
-                                      + "</body></html>";
-                              view.loadDataWithBaseURL(GAME_URL, html, "text/html", "UTF-8", null);
+                          if (Build.VERSION.SDK_INT >= 23 && request != null && request.isForMainFrame()) {
+                              loadingBar.setVisibility(View.GONE);
+                              errorLayout.setVisibility(View.VISIBLE);
                           }
                       }
-                  });
 
-                  webView.setWebChromeClient(new WebChromeClient() {
                       @Override
-                      public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
-                          WebView temp = new WebView(view.getContext());
-                          temp.setWebViewClient(new WebViewClient() {
-                              private boolean handled = false;
-                              private void openInMain(WebView v, String url) {
-                                  if (!handled && url != null && (url.startsWith("http://") || url.startsWith("https://"))) {
-                                      handled = true;
-                                      webView.loadUrl(url);
-                                      v.stopLoading();
-                                      v.destroy();
-                                  }
-                              }
-                              @Override
-                              public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
-                                  openInMain(v, req.getUrl().toString());
-                                  return true;
-                              }
-                              @Override
-                              public void onPageStarted(WebView v, String url, Bitmap favicon) {
-                                  openInMain(v, url);
-                              }
-                          });
-                          WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
-                          transport.setWebView(temp);
-                          resultMsg.sendToTarget();
-                          return true;
+                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                          Uri uri = request.getUrl();
+                          String scheme = uri.getScheme();
+                          if (scheme != null && !"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+                              try {
+                                  startActivity(new Intent(Intent.ACTION_VIEW, uri));
+                              } catch (Exception ignored) {}
+                              return true;
+                          }
+                          return false;
+                      }
+
+                      @Override
+                      public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                          return handleCachedRequest(request);
                       }
                   });
-
-                  setContentView(webView);
-                  webView.loadUrl(GAME_URL);
               }
 
-              private void applyFullscreen() {
-                  View decorView = getWindow().getDecorView();
-                  decorView.setSystemUiVisibility(
-                          View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                                  | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                                  | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                                  | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                                  | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                                  | View.SYSTEM_UI_FLAG_FULLSCREEN);
+              private WebResourceResponse handleCachedRequest(WebResourceRequest request) {
+                  if (request == null || request.getUrl() == null) return null;
+                  if (!"GET".equalsIgnoreCase(request.getMethod())) return null;
+
+                  Uri uri = request.getUrl();
+                  String scheme = uri.getScheme();
+                  String host = uri.getHost();
+                  if (scheme == null || host == null) return null;
+                  if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) return null;
+
+                  String lowerHost = host.toLowerCase(Locale.US);
+                  if (!lowerHost.equals("xbtamquocchien.com") && !lowerHost.endsWith(".xbtamquocchien.com")) {
+                      return null;
+                  }
+
+                  Map<String, String> reqHeaders = request.getRequestHeaders();
+                  if (reqHeaders != null) {
+                      for (String k : reqHeaders.keySet()) {
+                          if ("range".equalsIgnoreCase(k)) return null;
+                      }
+                  }
+
+                  String path = uri.getPath();
+                  if (path == null) return null;
+                  String mime = getCacheableMimeType(path.toLowerCase(Locale.US));
+                  if (mime == null) return null;
+
+                  String fullUrl = uri.toString();
+                  String origin = getHeaderIgnoreCase(reqHeaders, "Origin");
+                  File cacheFile = new File(cacheDir, sha256(fullUrl));
+
+                  if (cacheFile.exists() && cacheFile.length() > 0) {
+                      try {
+                          cacheFile.setLastModified(System.currentTimeMillis());
+                          return buildResponse(mime, origin, new FileInputStream(cacheFile));
+                      } catch (Exception ignored) {}
+                  }
+
+                  HttpURLConnection conn = null;
+                  File tmpFile = new File(cacheDir, cacheFile.getName() + "." + Thread.currentThread().getId() + ".tmp");
+                  try {
+                      conn = (HttpURLConnection) new URL(fullUrl).openConnection();
+                      conn.setInstanceFollowRedirects(true);
+                      conn.setConnectTimeout(10000);
+                      conn.setReadTimeout(15000);
+                      conn.setRequestMethod("GET");
+                      if (userAgent != null) conn.setRequestProperty("User-Agent", userAgent);
+                      String cookie = CookieManager.getInstance().getCookie(fullUrl);
+                      if (cookie != null) conn.setRequestProperty("Cookie", cookie);
+                      String referer = getHeaderIgnoreCase(reqHeaders, "Referer");
+                      if (referer != null) conn.setRequestProperty("Referer", referer);
+                      if (origin != null) conn.setRequestProperty("Origin", origin);
+
+                      if (conn.getResponseCode() == HttpURLConnection.HTTP_OK) {
+                          long expectedLen = -1;
+                          String cl = conn.getHeaderField("Content-Length");
+                          if (cl != null) {
+                              try { expectedLen = Long.parseLong(cl.trim()); } catch (Exception ignored) {}
+                          }
+
+                          InputStream in = conn.getInputStream();
+                          FileOutputStream out = new FileOutputStream(tmpFile);
+                          byte[] buf = new byte[16384];
+                          int n;
+                          long total = 0;
+                          while ((n = in.read(buf)) != -1) {
+                              out.write(buf, 0, n);
+                              total += n;
+                          }
+                          out.flush();
+                          out.close();
+                          in.close();
+
+                          if (total > 0 && (expectedLen <= 0 || total == expectedLen)) {
+                              if (cacheFile.exists()) {
+                                  tmpFile.delete();
+                              } else if (!tmpFile.renameTo(cacheFile)) {
+                                  tmpFile.delete();
+                              }
+                              if (cacheFile.exists() && cacheFile.length() > 0) {
+                                  return buildResponse(mime, origin, new FileInputStream(cacheFile));
+                              }
+                          } else {
+                              tmpFile.delete();
+                          }
+                      }
+                  } catch (Exception e) {
+                      if (tmpFile.exists()) tmpFile.delete();
+                  } finally {
+                      if (conn != null) conn.disconnect();
+                  }
+                  return null;
+              }
+
+              private WebResourceResponse buildResponse(String mime, String origin, InputStream data) {
+                  Map<String, String> headers = new HashMap<>();
+                  if (origin != null && !origin.isEmpty()) {
+                      headers.put("Access-Control-Allow-Origin", origin);
+                      headers.put("Access-Control-Allow-Credentials", "true");
+                      headers.put("Vary", "Origin");
+                  } else {
+                      headers.put("Access-Control-Allow-Origin", "*");
+                  }
+                  headers.put("Cache-Control", "public, max-age=31536000");
+                  String encoding = mime.startsWith("text/") ? "UTF-8" : null;
+                  return new WebResourceResponse(mime, encoding, 200, "OK", headers, data);
+              }
+
+              private String getCacheableMimeType(String p) {
+                  if (p.endsWith(".png")) return "image/png";
+                  if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+                  if (p.endsWith(".webp")) return "image/webp";
+                  if (p.endsWith(".gif")) return "image/gif";
+                  if (p.endsWith(".bmp")) return "image/bmp";
+                  if (p.endsWith(".mp3")) return "audio/mpeg";
+                  if (p.endsWith(".ogg")) return "audio/ogg";
+                  if (p.endsWith(".wav")) return "audio/wav";
+                  if (p.endsWith(".m4a")) return "audio/mp4";
+                  if (p.endsWith(".ttf")) return "font/ttf";
+                  if (p.endsWith(".woff")) return "font/woff";
+                  if (p.endsWith(".woff2")) return "font/woff2";
+                  if (p.endsWith(".atlas") || p.endsWith(".fnt") || p.endsWith(".lh") || p.endsWith(".ls")) return "text/plain";
+                  if (p.endsWith(".sk") || p.endsWith(".bin") || p.endsWith(".ani") || p.endsWith(".lm") || p.endsWith(".ltc") || p.endsWith(".ktx")) return "application/octet-stream";
+                  return null;
+              }
+
+              private String getHeaderIgnoreCase(Map<String, String> map, String key) {
+                  if (map == null) return null;
+                  for (Map.Entry<String, String> e : map.entrySet()) {
+                      if (key.equalsIgnoreCase(e.getKey())) return e.getValue();
+                  }
+                  return null;
+              }
+
+              private String sha256(String s) {
+                  try {
+                      MessageDigest md = MessageDigest.getInstance("SHA-256");
+                      byte[] digest = md.digest(s.getBytes("UTF-8"));
+                      StringBuilder sb = new StringBuilder();
+                      for (byte b : digest) sb.append(String.format("%02x", b));
+                      return sb.toString();
+                  } catch (Exception e) {
+                      return String.valueOf(s.hashCode());
+                  }
+              }
+
+              private void trimCacheIfNeeded() {
+                  File[] files = cacheDir.listFiles();
+                  if (files == null) return;
+                  long total = 0;
+                  for (File f : files) {
+                      if (f.getName().endsWith(".tmp")) {
+                          f.delete();
+                      } else {
+                          total += f.length();
+                      }
+                  }
+                  if (total <= MAX_CACHE_BYTES) return;
+                  Arrays.sort(files, Comparator.comparingLong(File::lastModified));
+                  for (File f : files) {
+                      if (total <= TRIM_TARGET_BYTES) break;
+                      long len = f.length();
+                      if (f.delete()) total -= len;
+                  }
+              }
+
+              private void clearDiskCache() {
+                  File[] files = cacheDir.listFiles();
+                  if (files == null) return;
+                  for (File f : files) f.delete();
+              }
+
+              private void applyImmersiveMode() {
+                  if (Build.VERSION.SDK_INT >= 30) {
+                      getWindow().setDecorFitsSystemWindows(false);
+                      WindowInsetsController c = getWindow().getInsetsController();
+                      if (c != null) {
+                          c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                          c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                      }
+                  } else {
+                      getWindow().getDecorView().setSystemUiVisibility(
+                              View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                      | View.SYSTEM_UI_FLAG_FULLSCREEN
+                                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                                      | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                                      | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                      | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+                  }
               }
 
               @Override
               public void onWindowFocusChanged(boolean hasFocus) {
                   super.onWindowFocusChanged(hasFocus);
-                  if (hasFocus) {
-                      applyFullscreen();
-                  }
+                  if (hasFocus) applyImmersiveMode();
               }
 
               @Override
-              protected void onResume() {
-                  super.onResume();
-                  if (webView != null) {
-                      webView.onResume();
-                  }
-                  applyFullscreen();
-              }
-
-              @Override
-              protected void onPause() {
-                  if (webView != null) {
-                      webView.onPause();
-                  }
-                  CookieManager.getInstance().flush();
-                  super.onPause();
-              }
-
-              @Override
-              @SuppressWarnings("deprecation")
               public void onBackPressed() {
                   long now = System.currentTimeMillis();
                   if (now - lastBackPress < 2000) {
@@ -337,54 +530,76 @@ jobs:
               }
 
               @Override
+              protected void onPause() {
+                  super.onPause();
+                  CookieManager.getInstance().flush();
+                  webView.onPause();
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  webView.onResume();
+              }
+
+              @Override
               protected void onDestroy() {
-                  if (webView != null) {
-                      webView.destroy();
-                  }
+                  if (webView != null) webView.destroy();
                   super.onDestroy();
               }
           }
           EOF
 
-          python3 - << 'EOF'
-          import glob, os
-          from PIL import Image
+          python3 - << 'PYEOF'
+          import os, shutil, struct, zlib
 
-          imgs = []
-          for ext in ('*.png', '*.jpg', '*.jpeg', '*.webp'):
-              imgs.extend(glob.glob(ext))
+          icon_src = None
+          for candidate in ["icon.png", "ic_launcher.png", "logo.png", "app_icon.png", "icon.jpg", "icon.jpeg"]:
+              if os.path.isfile(candidate):
+                  icon_src = candidate
+                  break
 
-          sizes = {
-              'mipmap-mdpi': 48,
-              'mipmap-hdpi': 72,
-              'mipmap-xhdpi': 96,
-              'mipmap-xxhdpi': 144,
-              'mipmap-xxxhdpi': 192,
-          }
+          sizes = [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]
 
-          if imgs:
-              img = Image.open(imgs[0]).convert('RGBA')
-              w, h = img.size
-              side = min(w, h)
-              left = (w - side) // 2
-              top = (h - side) // 2
-              sq = img.crop((left, top, left + side, top + side))
-              for folder, sz in sizes.items():
-                  out = sq.resize((sz, sz), Image.LANCZOS)
-                  out.save(f'app/src/main/res/{folder}/ic_launcher.png')
-              print('Da dung anh lam icon:', imgs[0])
-          else:
-              base = Image.new('RGBA', (192, 192), (160, 20, 20, 255))
-              for folder, sz in sizes.items():
-                  base.resize((sz, sz)).save(f'app/src/main/res/{folder}/ic_launcher.png')
-              print('Khong thay anh, dung icon mac dinh')
-          EOF
+          def make_fallback_png(path, size):
+              raw = b""
+              for y in range(size):
+                  raw += b"\x00" + (b"\xb8\x1d\x13\xff" * size)
+              def chunk(t, d):
+                  return struct.pack("!I", len(d)) + t + d + struct.pack("!I", zlib.crc32(t + d) & 0xffffffff)
+              png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack("!IIBBBBB", size, size, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+              with open(path, "wb") as f:
+                  f.write(png)
 
-      - name: Build Release APK
+          for folder, sz in sizes:
+              d = f"app/src/main/res/{folder}"
+              os.makedirs(d, exist_ok=True)
+              p1 = f"{d}/ic_launcher.png"
+              p2 = f"{d}/ic_launcher_round.png"
+              if icon_src:
+                  try:
+                      from PIL import Image
+                      im = Image.open(icon_src).convert("RGBA").resize((sz, sz), Image.LANCZOS)
+                      im.save(p1)
+                      im.save(p2)
+                  except Exception:
+                      shutil.copy(icon_src, p1)
+                      shutil.copy(icon_src, p2)
+              else:
+                  make_fallback_png(p1, sz)
+                  make_fallback_png(p2, sz)
+          PYEOF
+
+          keytool -genkey -v -keystore app/release.keystore -alias xbtamquoc -keyalg RSA -keysize 2048 -validity 10000 -storepass xbtamquoc -keypass xbtamquoc -dname "CN=XungBaTamQuoc, OU=Game, O=XBTQ, L=VN, S=VN, C=VN"
+
+      - name: Build Signed Release APK
         run: gradle assembleRelease
 
-      - name: Upload APK
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk XungBaTamQuoc-v2-Cache.apk
+
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: XungBaTamQuoc-APK
-          path: app/build/outputs/apk/release/app-release.apk
+          name: XungBaTamQuoc-v2-Cache
+          path: XungBaTamQuoc-v2-Cache.apk
