@@ -1,4 +1,4 @@
-name: Build Xung Ba Tam Quoc APK (Auto Icon + Disk Cache)
+name: Build Xung Ba Tam Quoc APK (v3 Auto Click + Icon + Cache)
 
 on:
   workflow_dispatch:
@@ -28,7 +28,7 @@ jobs:
         run: |
           python3 -c "import PIL" 2>/dev/null || (sudo apt-get update && sudo apt-get install -y python3-pil)
 
-      - name: Generate Android project with Auto Icon and Disk Cache
+      - name: Generate Android project with Auto Click, Auto Icon and Disk Cache
         run: |
           mkdir -p app/src/main/java/com/xbtamquoc/app
           mkdir -p app/src/main/res/values
@@ -75,8 +75,8 @@ jobs:
                   applicationId "com.xbtamquoc.app"
                   minSdk 21
                   targetSdk 34
-                  versionCode 2
-                  versionName "2.0"
+                  versionCode 3
+                  versionName "3.0"
               }
 
               signingConfigs {
@@ -145,10 +145,16 @@ jobs:
           import android.app.Activity;
           import android.content.Intent;
           import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.os.SystemClock;
           import android.view.Gravity;
+          import android.view.MotionEvent;
           import android.view.View;
           import android.view.WindowInsets;
           import android.view.WindowInsetsController;
@@ -176,9 +182,11 @@ jobs:
           import java.net.URL;
           import java.nio.charset.StandardCharsets;
           import java.security.MessageDigest;
+          import java.util.ArrayList;
           import java.util.Arrays;
           import java.util.Comparator;
           import java.util.HashMap;
+          import java.util.List;
           import java.util.Locale;
           import java.util.Map;
 
@@ -186,7 +194,11 @@ jobs:
               private static final String GAME_URL = "https://xbtamquocchien.com/";
               private static final long MAX_CACHE_BYTES = 600L * 1024L * 1024L;
               private static final long TRIM_TARGET_BYTES = 450L * 1024L * 1024L;
+              private static final int MAX_TARGETS = 10;
+              private static final long[] SPEED_VALUES = {100L, 300L, 500L, 1000L, 2000L, 3000L};
+              private static final String[] SPEED_LABELS = {"0.1s", "0.3s", "0.5s", "1s", "2s", "3s"};
 
+              private FrameLayout root;
               private WebView webView;
               private ProgressBar loadingBar;
               private LinearLayout errorLayout;
@@ -194,16 +206,57 @@ jobs:
               private String userAgent;
               private long lastBackPress = 0;
 
+              private TextView autoFab;
+              private LinearLayout autoPanel;
+              private View edgeRestoreTab;
+              private TextView playBtn;
+              private TextView speedBtn;
+              private TextView eyeBtn;
+              private final List<TextView> targetViews = new ArrayList<>();
+              private final Handler autoHandler = new Handler(Looper.getMainLooper());
+              private boolean autoRunning = false;
+              private boolean panelExpanded = false;
+              private boolean targetsHidden = false;
+              private boolean controlsHidden = false;
+              private int speedIndex = 2;
+              private int currentTargetIndex = 0;
+              private int targetSizePx;
+
+              private final Runnable autoClickRunnable = new Runnable() {
+                  @Override
+                  public void run() {
+                      if (!autoRunning || targetViews.isEmpty() || webView == null) return;
+                      if (currentTargetIndex >= targetViews.size()) currentTargetIndex = 0;
+                      TextView tv = targetViews.get(currentTargetIndex);
+                      currentTargetIndex = (currentTargetIndex + 1) % targetViews.size();
+
+                      final float cx = tv.getX() + targetSizePx / 2f;
+                      final float cy = tv.getY() + targetSizePx / 2f;
+                      dispatchWebTap(cx, cy);
+
+                      if (!targetsHidden && tv.getVisibility() == View.VISIBLE) {
+                          tv.animate().scaleX(0.82f).scaleY(0.82f).setDuration(45).withEndAction(() ->
+                                  tv.animate().scaleX(1f).scaleY(1f).setDuration(45).start()
+                          ).start();
+                      }
+
+                      if (autoRunning) {
+                          autoHandler.postDelayed(this, SPEED_VALUES[speedIndex]);
+                      }
+                  }
+              };
+
               @Override
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                  targetSizePx = dp(38);
 
                   cacheDir = new File(getFilesDir(), "game_cache");
                   if (!cacheDir.exists()) cacheDir.mkdirs();
                   new Thread(this::trimCacheIfNeeded).start();
 
-                  FrameLayout root = new FrameLayout(this);
+                  root = new FrameLayout(this);
                   root.setBackgroundColor(Color.BLACK);
 
                   webView = new WebView(this);
@@ -214,11 +267,10 @@ jobs:
                           FrameLayout.LayoutParams.MATCH_PARENT));
 
                   loadingBar = new ProgressBar(this);
-                  FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                  root.addView(loadingBar, new FrameLayout.LayoutParams(
                           FrameLayout.LayoutParams.WRAP_CONTENT,
                           FrameLayout.LayoutParams.WRAP_CONTENT,
-                          Gravity.CENTER);
-                  root.addView(loadingBar, lp);
+                          Gravity.CENTER));
 
                   errorLayout = buildErrorLayout();
                   errorLayout.setVisibility(View.GONE);
@@ -226,10 +278,327 @@ jobs:
                           FrameLayout.LayoutParams.MATCH_PARENT,
                           FrameLayout.LayoutParams.MATCH_PARENT));
 
+                  setupAutoClickOverlay();
+
                   setContentView(root);
                   applyImmersiveMode();
                   setupWebView();
                   webView.loadUrl(GAME_URL);
+              }
+
+              private void setupAutoClickOverlay() {
+                  autoPanel = new LinearLayout(this);
+                  autoPanel.setOrientation(LinearLayout.VERTICAL);
+                  autoPanel.setGravity(Gravity.CENTER_HORIZONTAL);
+                  autoPanel.setPadding(dp(6), dp(8), dp(6), dp(8));
+                  autoPanel.setBackground(makeRoundedBg(Color.parseColor("#CC141821"), Color.parseColor("#D4AF37"), dp(12), dp(1)));
+                  autoPanel.setVisibility(View.GONE);
+
+                  playBtn = makePanelButton("▶ Chạy", Color.parseColor("#16A34A"));
+                  playBtn.setOnClickListener(v -> toggleAutoRun());
+                  autoPanel.addView(playBtn);
+
+                  TextView addBtn = makePanelButton("+ Điểm", Color.parseColor("#2563EB"));
+                  addBtn.setOnClickListener(v -> addTargetPoint());
+                  autoPanel.addView(addBtn);
+
+                  TextView removeBtn = makePanelButton("− Xóa", Color.parseColor("#475569"));
+                  removeBtn.setOnClickListener(v -> removeLastTargetPoint());
+                  autoPanel.addView(removeBtn);
+
+                  speedBtn = makePanelButton(SPEED_LABELS[speedIndex], Color.parseColor("#B45309"));
+                  speedBtn.setOnClickListener(v -> {
+                      speedIndex = (speedIndex + 1) % SPEED_VALUES.length;
+                      speedBtn.setText(SPEED_LABELS[speedIndex]);
+                      Toast.makeText(this, "Tốc độ Auto: " + SPEED_LABELS[speedIndex] + "/lần", Toast.LENGTH_SHORT).show();
+                  });
+                  autoPanel.addView(speedBtn);
+
+                  eyeBtn = makePanelButton("Ẩn tâm", Color.parseColor("#334155"));
+                  eyeBtn.setOnClickListener(v -> toggleTargetsVisibility());
+                  autoPanel.addView(eyeBtn);
+
+                  TextView hideAllBtn = makePanelButton("Ẩn nút", Color.parseColor("#7F1D1D"));
+                  hideAllBtn.setOnClickListener(v -> hideAllAutoControls());
+                  autoPanel.addView(hideAllBtn);
+
+                  FrameLayout.LayoutParams panelLp = new FrameLayout.LayoutParams(
+                          dp(74),
+                          FrameLayout.LayoutParams.WRAP_CONTENT,
+                          Gravity.END | Gravity.CENTER_VERTICAL);
+                  panelLp.rightMargin = dp(8);
+                  root.addView(autoPanel, panelLp);
+
+                  autoFab = new TextView(this);
+                  autoFab.setText("AUTO");
+                  autoFab.setTextColor(Color.WHITE);
+                  autoFab.setTextSize(11);
+                  autoFab.setTypeface(Typeface.DEFAULT_BOLD);
+                  autoFab.setGravity(Gravity.CENTER);
+                  autoFab.setAlpha(0.78f);
+                  updateFabStyle();
+
+                  int fabSize = dp(44);
+                  FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(fabSize, fabSize, Gravity.TOP | Gravity.START);
+                  root.addView(autoFab, fabLp);
+
+                  autoFab.setOnTouchListener(new View.OnTouchListener() {
+                      float downRawX, downRawY, startX, startY;
+                      boolean moved;
+
+                      @Override
+                      public boolean onTouch(View v, MotionEvent event) {
+                          switch (event.getActionMasked()) {
+                              case MotionEvent.ACTION_DOWN:
+                                  downRawX = event.getRawX();
+                                  downRawY = event.getRawY();
+                                  startX = v.getX();
+                                  startY = v.getY();
+                                  moved = false;
+                                  return true;
+                              case MotionEvent.ACTION_MOVE:
+                                  float dx = event.getRawX() - downRawX;
+                                  float dy = event.getRawY() - downRawY;
+                                  if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) moved = true;
+                                  if (moved) {
+                                      float nx = clamp(startX + dx, 0, Math.max(0, root.getWidth() - v.getWidth()));
+                                      float ny = clamp(startY + dy, 0, Math.max(0, root.getHeight() - v.getHeight()));
+                                      v.setX(nx);
+                                      v.setY(ny);
+                                  }
+                                  return true;
+                              case MotionEvent.ACTION_UP:
+                                  if (!moved) togglePanel();
+                                  return true;
+                          }
+                          return false;
+                      }
+                  });
+
+                  edgeRestoreTab = new View(this);
+                  edgeRestoreTab.setBackground(makeRoundedBg(Color.parseColor("#AA1E293B"), Color.parseColor("#D4AF37"), dp(6), dp(1)));
+                  edgeRestoreTab.setAlpha(0.45f);
+                  edgeRestoreTab.setVisibility(View.GONE);
+                  edgeRestoreTab.setOnClickListener(v -> showAutoControls());
+
+                  FrameLayout.LayoutParams tabLp = new FrameLayout.LayoutParams(
+                          dp(12),
+                          dp(58),
+                          Gravity.END | Gravity.CENTER_VERTICAL);
+                  root.addView(edgeRestoreTab, tabLp);
+
+                  root.post(() -> {
+                      autoFab.setX(Math.max(0, root.getWidth() - dp(54)));
+                      autoFab.setY(Math.max(dp(40), root.getHeight() * 0.28f));
+                  });
+              }
+
+              private TextView makePanelButton(String text, int bgColor) {
+                  TextView btn = new TextView(this);
+                  btn.setText(text);
+                  btn.setTextColor(Color.WHITE);
+                  btn.setTextSize(11);
+                  btn.setTypeface(Typeface.DEFAULT_BOLD);
+                  btn.setGravity(Gravity.CENTER);
+                  btn.setPadding(dp(4), dp(8), dp(4), dp(8));
+                  btn.setBackground(makeRoundedBg(bgColor, Color.parseColor("#55FFFFFF"), dp(8), dp(1)));
+                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT);
+                  lp.bottomMargin = dp(6);
+                  btn.setLayoutParams(lp);
+                  return btn;
+              }
+
+              private void togglePanel() {
+                  panelExpanded = !panelExpanded;
+                  autoPanel.setVisibility(panelExpanded ? View.VISIBLE : View.GONE);
+                  autoPanel.bringToFront();
+                  autoFab.bringToFront();
+              }
+
+              private void hideAllAutoControls() {
+                  controlsHidden = true;
+                  panelExpanded = false;
+                  autoPanel.setVisibility(View.GONE);
+                  autoFab.setVisibility(View.GONE);
+                  for (TextView tv : targetViews) {
+                      tv.setVisibility(View.INVISIBLE);
+                  }
+                  edgeRestoreTab.setVisibility(View.VISIBLE);
+                  edgeRestoreTab.bringToFront();
+                  Toast.makeText(this, "Đã ẩn nút Auto. Chạm vạch mờ mép phải để hiện lại.", Toast.LENGTH_SHORT).show();
+              }
+
+              private void showAutoControls() {
+                  controlsHidden = false;
+                  edgeRestoreTab.setVisibility(View.GONE);
+                  autoFab.setVisibility(View.VISIBLE);
+                  autoFab.bringToFront();
+                  if (!targetsHidden) {
+                      for (TextView tv : targetViews) {
+                          tv.setVisibility(View.VISIBLE);
+                      }
+                  }
+              }
+
+              private void toggleTargetsVisibility() {
+                  targetsHidden = !targetsHidden;
+                  eyeBtn.setText(targetsHidden ? "Hiện tâm" : "Ẩn tâm");
+                  for (TextView tv : targetViews) {
+                      tv.setVisibility((targetsHidden || controlsHidden) ? View.INVISIBLE : View.VISIBLE);
+                  }
+              }
+
+              private void addTargetPoint() {
+                  if (targetViews.size() >= MAX_TARGETS) {
+                      Toast.makeText(this, "Tối đa " + MAX_TARGETS + " điểm Auto Click", Toast.LENGTH_SHORT).show();
+                      return;
+                  }
+                  int num = targetViews.size() + 1;
+                  TextView tv = new TextView(this);
+                  tv.setText(String.valueOf(num));
+                  tv.setTextColor(Color.WHITE);
+                  tv.setTextSize(13);
+                  tv.setTypeface(Typeface.DEFAULT_BOLD);
+                  tv.setGravity(Gravity.CENTER);
+                  updateTargetStyle(tv);
+
+                  FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(targetSizePx, targetSizePx, Gravity.TOP | Gravity.START);
+                  root.addView(tv, lp);
+
+                  float cx = (root.getWidth() > 0 ? root.getWidth() * 0.5f : dp(160)) - targetSizePx / 2f;
+                  float cy = (root.getHeight() > 0 ? root.getHeight() * 0.5f : dp(260)) - targetSizePx / 2f + ((num - 1) % 5) * dp(28);
+                  tv.setX(clamp(cx, 0, Math.max(0, root.getWidth() - targetSizePx)));
+                  tv.setY(clamp(cy, 0, Math.max(0, root.getHeight() - targetSizePx)));
+
+                  if (targetsHidden || controlsHidden) {
+                      tv.setVisibility(View.INVISIBLE);
+                  }
+
+                  tv.setOnTouchListener(new View.OnTouchListener() {
+                      float downRawX, downRawY, startX, startY;
+
+                      @Override
+                      public boolean onTouch(View v, MotionEvent event) {
+                          if (autoRunning) return false;
+                          switch (event.getActionMasked()) {
+                              case MotionEvent.ACTION_DOWN:
+                                  downRawX = event.getRawX();
+                                  downRawY = event.getRawY();
+                                  startX = v.getX();
+                                  startY = v.getY();
+                                  return true;
+                              case MotionEvent.ACTION_MOVE:
+                                  float nx = clamp(startX + (event.getRawX() - downRawX), 0, Math.max(0, root.getWidth() - targetSizePx));
+                                  float ny = clamp(startY + (event.getRawY() - downRawY), 0, Math.max(0, root.getHeight() - targetSizePx));
+                                  v.setX(nx);
+                                  v.setY(ny);
+                                  return true;
+                              case MotionEvent.ACTION_UP:
+                                  return true;
+                          }
+                          return false;
+                      }
+                  });
+
+                  targetViews.add(tv);
+                  autoPanel.bringToFront();
+                  autoFab.bringToFront();
+              }
+
+              private void removeLastTargetPoint() {
+                  if (targetViews.isEmpty()) return;
+                  TextView last = targetViews.remove(targetViews.size() - 1);
+                  root.removeView(last);
+                  if (targetViews.isEmpty() && autoRunning) {
+                      stopAutoClick();
+                  }
+              }
+
+              private void toggleAutoRun() {
+                  if (autoRunning) {
+                      stopAutoClick();
+                  } else {
+                      if (targetViews.isEmpty()) {
+                          addTargetPoint();
+                      }
+                      startAutoClick();
+                  }
+              }
+
+              private void startAutoClick() {
+                  autoRunning = true;
+                  currentTargetIndex = 0;
+                  playBtn.setText("❚❚ Dừng");
+                  playBtn.setBackground(makeRoundedBg(Color.parseColor("#DC2626"), Color.parseColor("#55FFFFFF"), dp(8), dp(1)));
+                  updateFabStyle();
+                  for (TextView tv : targetViews) updateTargetStyle(tv);
+                  autoHandler.removeCallbacks(autoClickRunnable);
+                  autoHandler.post(autoClickRunnable);
+              }
+
+              private void stopAutoClick() {
+                  autoRunning = false;
+                  autoHandler.removeCallbacks(autoClickRunnable);
+                  playBtn.setText("▶ Chạy");
+                  playBtn.setBackground(makeRoundedBg(Color.parseColor("#16A34A"), Color.parseColor("#55FFFFFF"), dp(8), dp(1)));
+                  updateFabStyle();
+                  for (TextView tv : targetViews) updateTargetStyle(tv);
+              }
+
+              private void updateFabStyle() {
+                  int fill = autoRunning ? Color.parseColor("#CC16A34A") : Color.parseColor("#CC141821");
+                  int stroke = autoRunning ? Color.parseColor("#86EFAC") : Color.parseColor("#FACC15");
+                  GradientDrawable d = new GradientDrawable();
+                  d.setShape(GradientDrawable.OVAL);
+                  d.setColor(fill);
+                  d.setStroke(dp(2), stroke);
+                  autoFab.setBackground(d);
+              }
+
+              private void updateTargetStyle(TextView tv) {
+                  int fill = autoRunning ? Color.parseColor("#5516A34A") : Color.parseColor("#88000000");
+                  int stroke = autoRunning ? Color.parseColor("#4ADE80") : Color.parseColor("#FACC15");
+                  GradientDrawable d = new GradientDrawable();
+                  d.setShape(GradientDrawable.OVAL);
+                  d.setColor(fill);
+                  d.setStroke(dp(2), stroke);
+                  tv.setBackground(d);
+                  tv.setAlpha(autoRunning ? 0.55f : 0.92f);
+              }
+
+              private void dispatchWebTap(final float x, final float y) {
+                  if (webView == null) return;
+                  final long downTime = SystemClock.uptimeMillis();
+                  MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0);
+                  webView.dispatchTouchEvent(down);
+                  down.recycle();
+
+                  autoHandler.postDelayed(() -> {
+                      if (webView == null) return;
+                      long upTime = SystemClock.uptimeMillis();
+                      MotionEvent up = MotionEvent.obtain(downTime, upTime, MotionEvent.ACTION_UP, x, y, 0);
+                      webView.dispatchTouchEvent(up);
+                      up.recycle();
+                  }, 35L);
+              }
+
+              private GradientDrawable makeRoundedBg(int fillColor, int strokeColor, int radiusPx, int strokePx) {
+                  GradientDrawable d = new GradientDrawable();
+                  d.setShape(GradientDrawable.RECTANGLE);
+                  d.setColor(fillColor);
+                  d.setCornerRadius(radiusPx);
+                  d.setStroke(strokePx, strokeColor);
+                  return d;
+              }
+
+              private int dp(int v) {
+                  return Math.round(v * getResources().getDisplayMetrics().density);
+              }
+
+              private float clamp(float val, float min, float max) {
+                  return Math.max(min, Math.min(max, val));
               }
 
               private LinearLayout buildErrorLayout() {
@@ -542,6 +911,7 @@ jobs:
               @Override
               protected void onPause() {
                   super.onPause();
+                  if (autoRunning) stopAutoClick();
                   CookieManager.getInstance().flush();
                   webView.onPause();
               }
@@ -554,6 +924,7 @@ jobs:
 
               @Override
               protected void onDestroy() {
+                  stopAutoClick();
                   if (webView != null) webView.destroy();
                   super.onDestroy();
               }
@@ -609,10 +980,10 @@ jobs:
         run: gradle assembleRelease
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk XungBaTamQuoc-v2-Cache.apk
+        run: cp app/build/outputs/apk/release/app-release.apk XungBaTamQuoc-v3-AutoClick.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: XungBaTamQuoc-v2-Cache
-          path: XungBaTamQuoc-v2-Cache.apk
+          name: XungBaTamQuoc-v3-AutoClick
+          path: XungBaTamQuoc-v3-AutoClick.apk
