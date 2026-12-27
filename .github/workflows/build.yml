@@ -1,4 +1,4 @@
-name: Build Xung Ba Tam Quoc APK (v3 Auto Click + Icon + Cache)
+name: Build Xung Ba Tam Quoc APK (v4 Auto Click + Rotate + Icon + Cache)
 
 on:
   workflow_dispatch:
@@ -8,54 +8,32 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-
-      - name: Install Pillow for Auto Icon
+      - name: Install Pillow
+        run: python3 -c "import PIL" 2>/dev/null || (sudo apt-get update && sudo apt-get install -y python3-pil)
+      - name: Generate Android project v4
         run: |
-          python3 -c "import PIL" 2>/dev/null || (sudo apt-get update && sudo apt-get install -y python3-pil)
-
-      - name: Generate Android project with Auto Click, Auto Icon and Disk Cache
-        run: |
-          mkdir -p app/src/main/java/com/xbtamquoc/app
-          mkdir -p app/src/main/res/values
-
+          mkdir -p app/src/main/java/com/xbtamquoc/app app/src/main/res/values
           cat << 'EOF' > settings.gradle
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
+            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+            repositories { google(); mavenCentral() }
           }
           rootProject.name = "XungBaTamQuoc"
           include ':app'
           EOF
 
           cat << 'EOF' > build.gradle
-          plugins {
-              id 'com.android.application' version '8.5.2' apply false
-          }
+          plugins { id 'com.android.application' version '8.5.2' apply false }
           EOF
 
           cat << 'EOF' > gradle.properties
@@ -64,78 +42,64 @@ jobs:
           EOF
 
           cat << 'EOF' > app/build.gradle
-          plugins {
-              id 'com.android.application'
-          }
+          plugins { id 'com.android.application' }
           android {
-              namespace 'com.xbtamquoc.app'
-              compileSdk 34
-
-              defaultConfig {
-                  applicationId "com.xbtamquoc.app"
-                  minSdk 21
-                  targetSdk 34
-                  versionCode 3
-                  versionName "3.0"
+            namespace 'com.xbtamquoc.app'
+            compileSdk 34
+            defaultConfig {
+              applicationId "com.xbtamquoc.app"
+              minSdk 21
+              targetSdk 34
+              versionCode 4
+              versionName "4.0"
+            }
+            signingConfigs {
+              release {
+                storeFile file("release.keystore")
+                storePassword "xbtamquoc"
+                keyAlias "xbtamquoc"
+                keyPassword "xbtamquoc"
               }
-
-              signingConfigs {
-                  release {
-                      storeFile file("release.keystore")
-                      storePassword "xbtamquoc"
-                      keyAlias "xbtamquoc"
-                      keyPassword "xbtamquoc"
-                  }
-              }
-
-              buildTypes {
-                  release {
-                      signingConfig signingConfigs.release
-                      minifyEnabled false
-                  }
-              }
-
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
+            }
+            buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+            compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
           }
           EOF
 
           cat << 'EOF' > app/src/main/res/values/styles.xml
           <resources>
-              <style name="AppTheme" parent="android:Theme.DeviceDefault.NoActionBar.Fullscreen">
-                  <item name="android:windowBackground">@android:color/black</item>
-                  <item name="android:windowFullscreen">true</item>
-              </style>
+            <style name="AppTheme" parent="android:Theme.DeviceDefault.NoActionBar.Fullscreen">
+              <item name="android:windowBackground">@android:color/black</item>
+              <item name="android:windowFullscreen">true</item>
+            </style>
           </resources>
           EOF
 
           cat << 'EOF' > app/src/main/AndroidManifest.xml
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-
-              <application
-                  android:label="Xưng Bá Tam Quốc"
-                  android:icon="@mipmap/ic_launcher"
-                  android:roundIcon="@mipmap/ic_launcher_round"
-                  android:usesCleartextTraffic="true"
-                  android:hardwareAccelerated="true"
-                  android:largeHeap="true"
-                  android:theme="@style/AppTheme">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:screenOrientation="portrait"
-                      android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-              </application>
+            <uses-permission android:name="android.permission.INTERNET" />
+            <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+            <application
+              android:label="Xưng Bá Tam Quốc"
+              android:icon="@mipmap/ic_launcher"
+              android:roundIcon="@mipmap/ic_launcher_round"
+              android:usesCleartextTraffic="true"
+              android:hardwareAccelerated="true"
+              android:largeHeap="true"
+              android:theme="@style/AppTheme">
+              <activity
+                android:name=".MainActivity"
+                android:exported="true"
+                android:screenOrientation="portrait"
+                android:windowSoftInputMode="adjustResize"
+                android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout|uiMode">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN" />
+                  <category android:name="android.intent.category.LAUNCHER" />
+                </intent-filter>
+              </activity>
+            </application>
           </manifest>
           EOF
 
@@ -144,846 +108,503 @@ jobs:
 
           import android.app.Activity;
           import android.content.Intent;
+          import android.content.pm.ActivityInfo;
+          import android.content.res.Configuration;
           import android.graphics.Color;
           import android.graphics.Typeface;
           import android.graphics.drawable.GradientDrawable;
           import android.net.Uri;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.os.Handler;
-          import android.os.Looper;
-          import android.os.SystemClock;
-          import android.view.Gravity;
-          import android.view.MotionEvent;
-          import android.view.View;
-          import android.view.WindowInsets;
-          import android.view.WindowInsetsController;
-          import android.view.WindowManager;
-          import android.webkit.CookieManager;
-          import android.webkit.WebChromeClient;
-          import android.webkit.WebResourceError;
-          import android.webkit.WebResourceRequest;
-          import android.webkit.WebResourceResponse;
-          import android.webkit.WebSettings;
-          import android.webkit.WebView;
-          import android.webkit.WebViewClient;
-          import android.widget.Button;
-          import android.widget.FrameLayout;
-          import android.widget.LinearLayout;
-          import android.widget.ProgressBar;
-          import android.widget.TextView;
-          import android.widget.Toast;
-
-          import java.io.File;
-          import java.io.FileInputStream;
-          import java.io.FileOutputStream;
-          import java.io.InputStream;
-          import java.net.HttpURLConnection;
-          import java.net.URL;
+          import android.os.*;
+          import android.view.*;
+          import android.webkit.*;
+          import android.widget.*;
+          import java.io.*;
+          import java.net.*;
           import java.nio.charset.StandardCharsets;
           import java.security.MessageDigest;
-          import java.util.ArrayList;
-          import java.util.Arrays;
-          import java.util.Comparator;
-          import java.util.HashMap;
-          import java.util.List;
-          import java.util.Locale;
-          import java.util.Map;
+          import java.util.*;
 
           public class MainActivity extends Activity {
-              private static final String GAME_URL = "https://xbtamquocchien.com/";
-              private static final long MAX_CACHE_BYTES = 600L * 1024L * 1024L;
-              private static final long TRIM_TARGET_BYTES = 450L * 1024L * 1024L;
-              private static final int MAX_TARGETS = 10;
-              private static final long[] SPEED_VALUES = {100L, 300L, 500L, 1000L, 2000L, 3000L};
-              private static final String[] SPEED_LABELS = {"0.1s", "0.3s", "0.5s", "1s", "2s", "3s"};
+            private static final String GAME_URL = "https://xbtamquocchien.com/";
+            private static final long MAX_CACHE = 600L * 1024 * 1024, TRIM_TO = 450L * 1024 * 1024;
+            private static final long[] SPEEDS = {100L, 300L, 500L, 1000L, 2000L, 3000L};
+            private static final String[] SPEED_LBL = {"0.1s", "0.3s", "0.5s", "1s", "2s", "3s"};
 
-              private FrameLayout root;
-              private WebView webView;
-              private ProgressBar loadingBar;
-              private LinearLayout errorLayout;
-              private File cacheDir;
-              private String userAgent;
-              private long lastBackPress = 0;
+            private FrameLayout root;
+            private WebView webView;
+            private ProgressBar loadingBar;
+            private LinearLayout errorLayout, autoPanel;
+            private File cacheDir;
+            private String userAgent;
+            private long lastBack = 0;
 
-              private TextView autoFab;
-              private LinearLayout autoPanel;
-              private View edgeRestoreTab;
-              private TextView playBtn;
-              private TextView speedBtn;
-              private TextView eyeBtn;
-              private final List<TextView> targetViews = new ArrayList<>();
-              private final Handler autoHandler = new Handler(Looper.getMainLooper());
-              private boolean autoRunning = false;
-              private boolean panelExpanded = false;
-              private boolean targetsHidden = false;
-              private boolean controlsHidden = false;
-              private int speedIndex = 2;
-              private int currentTargetIndex = 0;
-              private int targetSizePx;
+            private TextView autoFab, playBtn, speedBtn, eyeBtn, orientBtn;
+            private View edgeTab;
+            private final List<TextView> targets = new ArrayList<>();
+            private final Handler handler = new Handler(Looper.getMainLooper());
+            private boolean running, expanded, targetsHidden, controlsHidden;
+            private int speedIdx = 2, curIdx = 0, tgtPx, lastW, lastH;
 
-              private final Runnable autoClickRunnable = new Runnable() {
-                  @Override
-                  public void run() {
-                      if (!autoRunning || targetViews.isEmpty() || webView == null) return;
-                      if (currentTargetIndex >= targetViews.size()) currentTargetIndex = 0;
-                      TextView tv = targetViews.get(currentTargetIndex);
-                      currentTargetIndex = (currentTargetIndex + 1) % targetViews.size();
+            private final Runnable clickLoop = new Runnable() {
+              @Override public void run() {
+                if (!running || targets.isEmpty() || webView == null) return;
+                if (curIdx >= targets.size()) curIdx = 0;
+                TextView tv = targets.get(curIdx);
+                curIdx = (curIdx + 1) % targets.size();
+                tapWeb(tv.getX() + tgtPx / 2f, tv.getY() + tgtPx / 2f);
+                if (!targetsHidden && tv.getVisibility() == View.VISIBLE) {
+                  tv.animate().scaleX(0.82f).scaleY(0.82f).setDuration(45).withEndAction(() ->
+                    tv.animate().scaleX(1f).scaleY(1f).setDuration(45).start()).start();
+                }
+                if (running) handler.postDelayed(this, SPEEDS[speedIdx]);
+              }
+            };
 
-                      final float cx = tv.getX() + targetSizePx / 2f;
-                      final float cy = tv.getY() + targetSizePx / 2f;
-                      dispatchWebTap(cx, cy);
+            public class AndroidRotBridge {
+              @JavascriptInterface public void setLandscape() {
+                runOnUiThread(() -> {
+                  setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                  setOriLabel(true);
+                  applyImmersive();
+                });
+              }
+              @JavascriptInterface public void setPortrait() {
+                runOnUiThread(() -> {
+                  setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+                  setOriLabel(false);
+                  applyImmersive();
+                });
+              }
+              @JavascriptInterface public void setAuto() {
+                runOnUiThread(() -> {
+                  setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+                  applyImmersive();
+                });
+              }
+              @JavascriptInterface public void toggle() { runOnUiThread(() -> toggleOri()); }
+              @JavascriptInterface public boolean isLandscape() {
+                return getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+              }
+            }
 
-                      if (!targetsHidden && tv.getVisibility() == View.VISIBLE) {
-                          tv.animate().scaleX(0.82f).scaleY(0.82f).setDuration(45).withEndAction(() ->
-                                  tv.animate().scaleX(1f).scaleY(1f).setDuration(45).start()
-                          ).start();
-                      }
+            @Override protected void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              tgtPx = dp(38);
+              cacheDir = new File(getFilesDir(), "game_cache");
+              if (!cacheDir.exists()) cacheDir.mkdirs();
+              new Thread(this::trimCache).start();
 
-                      if (autoRunning) {
-                          autoHandler.postDelayed(this, SPEED_VALUES[speedIndex]);
-                      }
+              root = new FrameLayout(this);
+              root.setBackgroundColor(Color.BLACK);
+
+              webView = new WebView(this);
+              webView.setBackgroundColor(Color.BLACK);
+              webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+              webView.setFocusable(true);
+              webView.setFocusableInTouchMode(true);
+              root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
+
+              loadingBar = new ProgressBar(this);
+              root.addView(loadingBar, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+
+              errorLayout = buildErr();
+              errorLayout.setVisibility(View.GONE);
+              root.addView(errorLayout, new FrameLayout.LayoutParams(-1, -1));
+
+              setupAutoUI();
+              setContentView(root);
+              applyImmersive();
+              setupWebView();
+              webView.loadUrl(GAME_URL);
+            }
+
+            @Override public void onConfigurationChanged(Configuration cfg) {
+              super.onConfigurationChanged(cfg);
+              setOriLabel(cfg.orientation == Configuration.ORIENTATION_LANDSCAPE);
+              applyImmersive();
+              if (root == null) return;
+              root.postDelayed(() -> {
+                int nw = root.getWidth(), nh = root.getHeight();
+                if (nw <= 0 || nh <= 0) return;
+                if (lastW > 0 && lastH > 0 && (nw != lastW || nh != lastH)) {
+                  if (autoFab != null) {
+                    autoFab.setX(clamp(autoFab.getX() * nw / lastW, 0, Math.max(0, nw - autoFab.getWidth())));
+                    autoFab.setY(clamp(autoFab.getY() * nh / lastH, 0, Math.max(0, nh - autoFab.getHeight())));
                   }
-              };
-
-              @Override
-              protected void onCreate(Bundle savedInstanceState) {
-                  super.onCreate(savedInstanceState);
-                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                  targetSizePx = dp(38);
-
-                  cacheDir = new File(getFilesDir(), "game_cache");
-                  if (!cacheDir.exists()) cacheDir.mkdirs();
-                  new Thread(this::trimCacheIfNeeded).start();
-
-                  root = new FrameLayout(this);
-                  root.setBackgroundColor(Color.BLACK);
-
-                  webView = new WebView(this);
-                  webView.setBackgroundColor(Color.BLACK);
-                  webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
-                  root.addView(webView, new FrameLayout.LayoutParams(
-                          FrameLayout.LayoutParams.MATCH_PARENT,
-                          FrameLayout.LayoutParams.MATCH_PARENT));
-
-                  loadingBar = new ProgressBar(this);
-                  root.addView(loadingBar, new FrameLayout.LayoutParams(
-                          FrameLayout.LayoutParams.WRAP_CONTENT,
-                          FrameLayout.LayoutParams.WRAP_CONTENT,
-                          Gravity.CENTER));
-
-                  errorLayout = buildErrorLayout();
-                  errorLayout.setVisibility(View.GONE);
-                  root.addView(errorLayout, new FrameLayout.LayoutParams(
-                          FrameLayout.LayoutParams.MATCH_PARENT,
-                          FrameLayout.LayoutParams.MATCH_PARENT));
-
-                  setupAutoClickOverlay();
-
-                  setContentView(root);
-                  applyImmersiveMode();
-                  setupWebView();
-                  webView.loadUrl(GAME_URL);
-              }
-
-              private void setupAutoClickOverlay() {
-                  autoPanel = new LinearLayout(this);
-                  autoPanel.setOrientation(LinearLayout.VERTICAL);
-                  autoPanel.setGravity(Gravity.CENTER_HORIZONTAL);
-                  autoPanel.setPadding(dp(6), dp(8), dp(6), dp(8));
-                  autoPanel.setBackground(makeRoundedBg(Color.parseColor("#CC141821"), Color.parseColor("#D4AF37"), dp(12), dp(1)));
-                  autoPanel.setVisibility(View.GONE);
-
-                  playBtn = makePanelButton("▶ Chạy", Color.parseColor("#16A34A"));
-                  playBtn.setOnClickListener(v -> toggleAutoRun());
-                  autoPanel.addView(playBtn);
-
-                  TextView addBtn = makePanelButton("+ Điểm", Color.parseColor("#2563EB"));
-                  addBtn.setOnClickListener(v -> addTargetPoint());
-                  autoPanel.addView(addBtn);
-
-                  TextView removeBtn = makePanelButton("− Xóa", Color.parseColor("#475569"));
-                  removeBtn.setOnClickListener(v -> removeLastTargetPoint());
-                  autoPanel.addView(removeBtn);
-
-                  speedBtn = makePanelButton(SPEED_LABELS[speedIndex], Color.parseColor("#B45309"));
-                  speedBtn.setOnClickListener(v -> {
-                      speedIndex = (speedIndex + 1) % SPEED_VALUES.length;
-                      speedBtn.setText(SPEED_LABELS[speedIndex]);
-                      Toast.makeText(this, "Tốc độ Auto: " + SPEED_LABELS[speedIndex] + "/lần", Toast.LENGTH_SHORT).show();
-                  });
-                  autoPanel.addView(speedBtn);
-
-                  eyeBtn = makePanelButton("Ẩn tâm", Color.parseColor("#334155"));
-                  eyeBtn.setOnClickListener(v -> toggleTargetsVisibility());
-                  autoPanel.addView(eyeBtn);
-
-                  TextView hideAllBtn = makePanelButton("Ẩn nút", Color.parseColor("#7F1D1D"));
-                  hideAllBtn.setOnClickListener(v -> hideAllAutoControls());
-                  autoPanel.addView(hideAllBtn);
-
-                  FrameLayout.LayoutParams panelLp = new FrameLayout.LayoutParams(
-                          dp(74),
-                          FrameLayout.LayoutParams.WRAP_CONTENT,
-                          Gravity.END | Gravity.CENTER_VERTICAL);
-                  panelLp.rightMargin = dp(8);
-                  root.addView(autoPanel, panelLp);
-
-                  autoFab = new TextView(this);
-                  autoFab.setText("AUTO");
-                  autoFab.setTextColor(Color.WHITE);
-                  autoFab.setTextSize(11);
-                  autoFab.setTypeface(Typeface.DEFAULT_BOLD);
-                  autoFab.setGravity(Gravity.CENTER);
-                  autoFab.setAlpha(0.78f);
-                  updateFabStyle();
-
-                  int fabSize = dp(44);
-                  FrameLayout.LayoutParams fabLp = new FrameLayout.LayoutParams(fabSize, fabSize, Gravity.TOP | Gravity.START);
-                  root.addView(autoFab, fabLp);
-
-                  autoFab.setOnTouchListener(new View.OnTouchListener() {
-                      float downRawX, downRawY, startX, startY;
-                      boolean moved;
-
-                      @Override
-                      public boolean onTouch(View v, MotionEvent event) {
-                          switch (event.getActionMasked()) {
-                              case MotionEvent.ACTION_DOWN:
-                                  downRawX = event.getRawX();
-                                  downRawY = event.getRawY();
-                                  startX = v.getX();
-                                  startY = v.getY();
-                                  moved = false;
-                                  return true;
-                              case MotionEvent.ACTION_MOVE:
-                                  float dx = event.getRawX() - downRawX;
-                                  float dy = event.getRawY() - downRawY;
-                                  if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) moved = true;
-                                  if (moved) {
-                                      float nx = clamp(startX + dx, 0, Math.max(0, root.getWidth() - v.getWidth()));
-                                      float ny = clamp(startY + dy, 0, Math.max(0, root.getHeight() - v.getHeight()));
-                                      v.setX(nx);
-                                      v.setY(ny);
-                                  }
-                                  return true;
-                              case MotionEvent.ACTION_UP:
-                                  if (!moved) togglePanel();
-                                  return true;
-                          }
-                          return false;
-                      }
-                  });
-
-                  edgeRestoreTab = new View(this);
-                  edgeRestoreTab.setBackground(makeRoundedBg(Color.parseColor("#AA1E293B"), Color.parseColor("#D4AF37"), dp(6), dp(1)));
-                  edgeRestoreTab.setAlpha(0.45f);
-                  edgeRestoreTab.setVisibility(View.GONE);
-                  edgeRestoreTab.setOnClickListener(v -> showAutoControls());
-
-                  FrameLayout.LayoutParams tabLp = new FrameLayout.LayoutParams(
-                          dp(12),
-                          dp(58),
-                          Gravity.END | Gravity.CENTER_VERTICAL);
-                  root.addView(edgeRestoreTab, tabLp);
-
-                  root.post(() -> {
-                      autoFab.setX(Math.max(0, root.getWidth() - dp(54)));
-                      autoFab.setY(Math.max(dp(40), root.getHeight() * 0.28f));
-                  });
-              }
-
-              private TextView makePanelButton(String text, int bgColor) {
-                  TextView btn = new TextView(this);
-                  btn.setText(text);
-                  btn.setTextColor(Color.WHITE);
-                  btn.setTextSize(11);
-                  btn.setTypeface(Typeface.DEFAULT_BOLD);
-                  btn.setGravity(Gravity.CENTER);
-                  btn.setPadding(dp(4), dp(8), dp(4), dp(8));
-                  btn.setBackground(makeRoundedBg(bgColor, Color.parseColor("#55FFFFFF"), dp(8), dp(1)));
-                  LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                          LinearLayout.LayoutParams.MATCH_PARENT,
-                          LinearLayout.LayoutParams.WRAP_CONTENT);
-                  lp.bottomMargin = dp(6);
-                  btn.setLayoutParams(lp);
-                  return btn;
-              }
-
-              private void togglePanel() {
-                  panelExpanded = !panelExpanded;
-                  autoPanel.setVisibility(panelExpanded ? View.VISIBLE : View.GONE);
-                  autoPanel.bringToFront();
-                  autoFab.bringToFront();
-              }
-
-              private void hideAllAutoControls() {
-                  controlsHidden = true;
-                  panelExpanded = false;
-                  autoPanel.setVisibility(View.GONE);
-                  autoFab.setVisibility(View.GONE);
-                  for (TextView tv : targetViews) {
-                      tv.setVisibility(View.INVISIBLE);
+                  for (TextView tv : targets) {
+                    tv.setX(clamp(tv.getX() * nw / lastW, 0, Math.max(0, nw - tgtPx)));
+                    tv.setY(clamp(tv.getY() * nh / lastH, 0, Math.max(0, nh - tgtPx)));
                   }
-                  edgeRestoreTab.setVisibility(View.VISIBLE);
-                  edgeRestoreTab.bringToFront();
-                  Toast.makeText(this, "Đã ẩn nút Auto. Chạm vạch mờ mép phải để hiện lại.", Toast.LENGTH_SHORT).show();
-              }
+                }
+                lastW = nw; lastH = nh;
+              }, 120);
+            }
 
-              private void showAutoControls() {
-                  controlsHidden = false;
-                  edgeRestoreTab.setVisibility(View.GONE);
-                  autoFab.setVisibility(View.VISIBLE);
-                  autoFab.bringToFront();
-                  if (!targetsHidden) {
-                      for (TextView tv : targetViews) {
-                          tv.setVisibility(View.VISIBLE);
-                      }
+            private void toggleOri() {
+              boolean land = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+              setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+              setOriLabel(!land);
+              applyImmersive();
+              Toast.makeText(this, land ? "Màn hình Dọc" : "Màn hình Ngang", Toast.LENGTH_SHORT).show();
+            }
+
+            private void setOriLabel(boolean land) {
+              if (orientBtn != null) orientBtn.setText(land ? "⟳ Dọc" : "⟳ Ngang");
+            }
+
+            private void setupAutoUI() {
+              autoPanel = new LinearLayout(this);
+              autoPanel.setOrientation(LinearLayout.VERTICAL);
+              autoPanel.setGravity(Gravity.CENTER_HORIZONTAL);
+              autoPanel.setPadding(dp(5), dp(6), dp(5), dp(6));
+              autoPanel.setBackground(bg(0xCC141821, 0xFFD4AF37, dp(12), dp(1)));
+              autoPanel.setVisibility(View.GONE);
+
+              playBtn = mkBtn("▶ Chạy", 0xFF16A34A);
+              playBtn.setOnClickListener(v -> toggleRun());
+              autoPanel.addView(playBtn);
+
+              TextView addB = mkBtn("+ Điểm", 0xFF2563EB);
+              addB.setOnClickListener(v -> addTarget());
+              autoPanel.addView(addB);
+
+              TextView rmB = mkBtn("− Xóa", 0xFF475569);
+              rmB.setOnClickListener(v -> rmTarget());
+              autoPanel.addView(rmB);
+
+              speedBtn = mkBtn(SPEED_LBL[speedIdx], 0xFFB45309);
+              speedBtn.setOnClickListener(v -> {
+                speedIdx = (speedIdx + 1) % SPEEDS.length;
+                speedBtn.setText(SPEED_LBL[speedIdx]);
+                Toast.makeText(this, "Tốc độ: " + SPEED_LBL[speedIdx], Toast.LENGTH_SHORT).show();
+              });
+              autoPanel.addView(speedBtn);
+
+              orientBtn = mkBtn("⟳ Ngang", 0xFF0F766E);
+              orientBtn.setOnClickListener(v -> toggleOri());
+              autoPanel.addView(orientBtn);
+
+              eyeBtn = mkBtn("Ẩn tâm", 0xFF334155);
+              eyeBtn.setOnClickListener(v -> {
+                targetsHidden = !targetsHidden;
+                eyeBtn.setText(targetsHidden ? "Hiện tâm" : "Ẩn tâm");
+                for (TextView tv : targets) tv.setVisibility((targetsHidden || controlsHidden) ? View.INVISIBLE : View.VISIBLE);
+              });
+              autoPanel.addView(eyeBtn);
+
+              TextView hideB = mkBtn("Ẩn nút", 0xFF7F1D1D);
+              hideB.setOnClickListener(v -> {
+                controlsHidden = true; expanded = false;
+                autoPanel.setVisibility(View.GONE); autoFab.setVisibility(View.GONE);
+                for (TextView tv : targets) tv.setVisibility(View.INVISIBLE);
+                edgeTab.setVisibility(View.VISIBLE); edgeTab.bringToFront();
+                Toast.makeText(this, "Chạm vạch mờ mép phải để hiện lại AUTO", Toast.LENGTH_SHORT).show();
+              });
+              autoPanel.addView(hideB);
+
+              FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(dp(72), -2, Gravity.END | Gravity.CENTER_VERTICAL);
+              plp.rightMargin = dp(8);
+              root.addView(autoPanel, plp);
+
+              autoFab = new TextView(this);
+              autoFab.setText("AUTO"); autoFab.setTextColor(Color.WHITE);
+              autoFab.setTextSize(11); autoFab.setTypeface(Typeface.DEFAULT_BOLD);
+              autoFab.setGravity(Gravity.CENTER); autoFab.setAlpha(0.78f);
+              updateFab();
+              root.addView(autoFab, new FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP | Gravity.START));
+              autoFab.setOnTouchListener(new View.OnTouchListener() {
+                float dx0, dy0, sx, sy; boolean moved;
+                @Override public boolean onTouch(View v, MotionEvent e) {
+                  int a = e.getActionMasked();
+                  if (a == MotionEvent.ACTION_DOWN) { dx0 = e.getRawX(); dy0 = e.getRawY(); sx = v.getX(); sy = v.getY(); moved = false; return true; }
+                  if (a == MotionEvent.ACTION_MOVE) {
+                    float dx = e.getRawX() - dx0, dy = e.getRawY() - dy0;
+                    if (Math.abs(dx) > dp(6) || Math.abs(dy) > dp(6)) moved = true;
+                    if (moved) { v.setX(clamp(sx + dx, 0, Math.max(0, root.getWidth() - v.getWidth()))); v.setY(clamp(sy + dy, 0, Math.max(0, root.getHeight() - v.getHeight()))); }
+                    return true;
                   }
-              }
-
-              private void toggleTargetsVisibility() {
-                  targetsHidden = !targetsHidden;
-                  eyeBtn.setText(targetsHidden ? "Hiện tâm" : "Ẩn tâm");
-                  for (TextView tv : targetViews) {
-                      tv.setVisibility((targetsHidden || controlsHidden) ? View.INVISIBLE : View.VISIBLE);
+                  if (a == MotionEvent.ACTION_UP) {
+                    if (!moved) { expanded = !expanded; autoPanel.setVisibility(expanded ? View.VISIBLE : View.GONE); autoPanel.bringToFront(); autoFab.bringToFront(); }
+                    return true;
                   }
-              }
+                  return false;
+                }
+              });
 
-              private void addTargetPoint() {
-                  if (targetViews.size() >= MAX_TARGETS) {
-                      Toast.makeText(this, "Tối đa " + MAX_TARGETS + " điểm Auto Click", Toast.LENGTH_SHORT).show();
-                      return;
+              edgeTab = new View(this);
+              edgeTab.setBackground(bg(0xAA1E293B, 0xFFD4AF37, dp(6), dp(1)));
+              edgeTab.setAlpha(0.45f); edgeTab.setVisibility(View.GONE);
+              edgeTab.setOnClickListener(v -> {
+                controlsHidden = false; edgeTab.setVisibility(View.GONE);
+                autoFab.setVisibility(View.VISIBLE); autoFab.bringToFront();
+                if (!targetsHidden) for (TextView tv : targets) tv.setVisibility(View.VISIBLE);
+              });
+              root.addView(edgeTab, new FrameLayout.LayoutParams(dp(12), dp(58), Gravity.END | Gravity.CENTER_VERTICAL));
+
+              root.post(() -> {
+                lastW = root.getWidth(); lastH = root.getHeight();
+                autoFab.setX(Math.max(0, lastW - dp(54)));
+                autoFab.setY(Math.max(dp(40), lastH * 0.28f));
+              });
+            }
+
+            private TextView mkBtn(String t, int c) {
+              TextView b = new TextView(this);
+              b.setText(t); b.setTextColor(Color.WHITE); b.setTextSize(10.5f);
+              b.setTypeface(Typeface.DEFAULT_BOLD); b.setGravity(Gravity.CENTER);
+              b.setPadding(dp(4), dp(6), dp(4), dp(6));
+              b.setBackground(bg(c, 0x55FFFFFF, dp(8), dp(1)));
+              LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+              lp.bottomMargin = dp(4); b.setLayoutParams(lp);
+              return b;
+            }
+
+            private void addTarget() {
+              if (targets.size() >= 10) { Toast.makeText(this, "Tối đa 10 điểm", Toast.LENGTH_SHORT).show(); return; }
+              int n = targets.size() + 1;
+              TextView tv = new TextView(this);
+              tv.setText(String.valueOf(n)); tv.setTextColor(Color.WHITE);
+              tv.setTextSize(13); tv.setTypeface(Typeface.DEFAULT_BOLD); tv.setGravity(Gravity.CENTER);
+              tv.setBackground(bg(0x88EF4444, 0xFFFFD700, dp(20), dp(2)));
+              root.addView(tv, new FrameLayout.LayoutParams(tgtPx, tgtPx, Gravity.TOP | Gravity.START));
+              int rw = Math.max(tgtPx * 2, root.getWidth()), rh = Math.max(tgtPx * 2, root.getHeight());
+              tv.setX(clamp(rw * 0.45f + ((n - 1) % 3) * dp(26), dp(12), rw - tgtPx - dp(12)));
+              tv.setY(clamp(rh * 0.45f + ((n - 1) / 3) * dp(26), dp(12), rh - tgtPx - dp(12)));
+              if (targetsHidden || controlsHidden) tv.setVisibility(View.INVISIBLE);
+              tv.setOnTouchListener(new View.OnTouchListener() {
+                float dx0, dy0, sx, sy;
+                @Override public boolean onTouch(View v, MotionEvent e) {
+                  int a = e.getActionMasked();
+                  if (a == MotionEvent.ACTION_DOWN) { dx0 = e.getRawX(); dy0 = e.getRawY(); sx = v.getX(); sy = v.getY(); return true; }
+                  if (a == MotionEvent.ACTION_MOVE) {
+                    v.setX(clamp(sx + e.getRawX() - dx0, 0, Math.max(0, root.getWidth() - v.getWidth())));
+                    v.setY(clamp(sy + e.getRawY() - dy0, 0, Math.max(0, root.getHeight() - v.getHeight())));
+                    return true;
                   }
-                  int num = targetViews.size() + 1;
-                  TextView tv = new TextView(this);
-                  tv.setText(String.valueOf(num));
-                  tv.setTextColor(Color.WHITE);
-                  tv.setTextSize(13);
-                  tv.setTypeface(Typeface.DEFAULT_BOLD);
-                  tv.setGravity(Gravity.CENTER);
-                  updateTargetStyle(tv);
+                  return false;
+                }
+              });
+              targets.add(tv); autoPanel.bringToFront(); autoFab.bringToFront();
+            }
 
-                  FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(targetSizePx, targetSizePx, Gravity.TOP | Gravity.START);
-                  root.addView(tv, lp);
+            private void rmTarget() {
+              if (targets.isEmpty()) return;
+              root.removeView(targets.remove(targets.size() - 1));
+              if (targets.isEmpty() && running) stopRun();
+            }
 
-                  float cx = (root.getWidth() > 0 ? root.getWidth() * 0.5f : dp(160)) - targetSizePx / 2f;
-                  float cy = (root.getHeight() > 0 ? root.getHeight() * 0.5f : dp(260)) - targetSizePx / 2f + ((num - 1) % 5) * dp(28);
-                  tv.setX(clamp(cx, 0, Math.max(0, root.getWidth() - targetSizePx)));
-                  tv.setY(clamp(cy, 0, Math.max(0, root.getHeight() - targetSizePx)));
+            private void toggleRun() {
+              if (running) { stopRun(); return; }
+              if (targets.isEmpty()) addTarget();
+              running = true; curIdx = 0;
+              playBtn.setText("■ Dừng"); playBtn.setBackground(bg(0xFFDC2626, 0x55FFFFFF, dp(8), dp(1)));
+              updateFab(); handler.removeCallbacks(clickLoop); handler.post(clickLoop);
+            }
 
-                  if (targetsHidden || controlsHidden) {
-                      tv.setVisibility(View.INVISIBLE);
+            private void stopRun() {
+              running = false; handler.removeCallbacks(clickLoop);
+              if (playBtn != null) { playBtn.setText("▶ Chạy"); playBtn.setBackground(bg(0xFF16A34A, 0x55FFFFFF, dp(8), dp(1))); }
+              updateFab();
+            }
+
+            private void updateFab() {
+              if (autoFab != null) autoFab.setBackground(bg(running ? 0xCC16A34A : 0xCC1E293B, running ? 0xFF86EFAC : 0xFFD4AF37, dp(22), dp(2)));
+            }
+
+            private void tapWeb(float x, float y) {
+              if (webView == null) return;
+              long t = SystemClock.uptimeMillis();
+              MotionEvent d = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0);
+              MotionEvent u = MotionEvent.obtain(t, t + 25, MotionEvent.ACTION_UP, x, y, 0);
+              webView.dispatchTouchEvent(d); webView.dispatchTouchEvent(u);
+              d.recycle(); u.recycle();
+            }
+
+            private LinearLayout buildErr() {
+              LinearLayout b = new LinearLayout(this);
+              b.setOrientation(LinearLayout.VERTICAL); b.setGravity(Gravity.CENTER);
+              b.setBackgroundColor(0xFF111111); b.setPadding(dp(24), dp(24), dp(24), dp(24));
+              TextView m = new TextView(this);
+              m.setText("Không thể kết nối máy chủ.\nKiểm tra mạng rồi thử lại.");
+              m.setTextColor(Color.WHITE); m.setTextSize(15); m.setGravity(Gravity.CENTER);
+              b.addView(m);
+              Button r = new Button(this); r.setText("Tải lại game");
+              r.setOnClickListener(v -> { errorLayout.setVisibility(View.GONE); loadingBar.setVisibility(View.VISIBLE); webView.loadUrl(GAME_URL); });
+              LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.topMargin = dp(16);
+              b.addView(r, lp); return b;
+            }
+
+            private void setupWebView() {
+              WebSettings s = webView.getSettings();
+              s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setDatabaseEnabled(true);
+              s.setCacheMode(WebSettings.LOAD_DEFAULT); s.setMediaPlaybackRequiresUserGesture(false);
+              s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+              s.setUseWideViewPort(true); s.setLoadWithOverviewMode(true); s.setJavaScriptCanOpenWindowsAutomatically(true);
+              userAgent = s.getUserAgentString();
+              CookieManager cm = CookieManager.getInstance();
+              cm.setAcceptCookie(true); cm.setAcceptThirdPartyCookies(webView, true);
+
+              webView.addJavascriptInterface(new AndroidRotBridge(), "AndroidRot");
+              webView.setWebChromeClient(new WebChromeClient() {
+                @Override public void onProgressChanged(WebView v, int p) {
+                  if (loadingBar != null) loadingBar.setVisibility(p >= 90 ? View.GONE : View.VISIBLE);
+                }
+              });
+              webView.setWebViewClient(new WebViewClient() {
+                @Override public void onPageFinished(WebView v, String u) { if (loadingBar != null) loadingBar.setVisibility(View.GONE); }
+                @Override public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
+                  if (req != null && req.isForMainFrame()) { loadingBar.setVisibility(View.GONE); errorLayout.setVisibility(View.VISIBLE); }
+                }
+                @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                  Uri u = req.getUrl(); String sc = u.getScheme();
+                  if ("http".equalsIgnoreCase(sc) || "https".equalsIgnoreCase(sc)) return false;
+                  try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
+                  return true;
+                }
+                @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
+                  return cachedReq(req);
+                }
+              });
+            }
+
+            private WebResourceResponse cachedReq(WebResourceRequest req) {
+              try {
+                if (req == null || req.getUrl() == null || !"GET".equalsIgnoreCase(req.getMethod())) return null;
+                Uri u = req.getUrl(); String sc = u.getScheme(), h = u.getHost(), p = u.getPath();
+                if (sc == null || h == null || p == null) return null;
+                if (!"http".equalsIgnoreCase(sc) && !"https".equalsIgnoreCase(sc)) return null;
+                String lh = h.toLowerCase(Locale.US);
+                if (!lh.equals("xbtamquocchien.com") && !lh.endsWith(".xbtamquocchien.com")) return null;
+                Map<String, String> rh = req.getRequestHeaders();
+                String origin = null;
+                if (rh != null) for (Map.Entry<String, String> e : rh.entrySet()) {
+                  if ("range".equalsIgnoreCase(e.getKey())) return null;
+                  if ("origin".equalsIgnoreCase(e.getKey())) origin = e.getValue();
+                }
+                String lp = p.toLowerCase(Locale.US);
+                if (lp.contains("xb_rot") || lp.contains("screen_fix") || lp.contains("vohon_ui")
+                    || lp.contains("companion_ui") || lp.contains("thap_ui") || lp.contains("version.json")) return null;
+                String mime = getMime(lp);
+                if (mime == null) return null;
+                File f = new File(cacheDir, sha256(u.toString()));
+                if (f.exists() && f.length() > 0) {
+                  f.setLastModified(System.currentTimeMillis());
+                  return corsRes(mime, origin, new FileInputStream(f));
+                }
+                HttpURLConnection c = (HttpURLConnection) new URL(u.toString()).openConnection();
+                c.setConnectTimeout(6000); c.setReadTimeout(12000); c.setInstanceFollowRedirects(true);
+                if (userAgent != null) c.setRequestProperty("User-Agent", userAgent);
+                if (c.getResponseCode() == 200) {
+                  File tmp = new File(cacheDir, f.getName() + "." + Thread.currentThread().getId() + ".tmp");
+                  try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[16384]; int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                   }
+                  if (tmp.length() > 0 && tmp.renameTo(f)) return corsRes(mime, origin, new FileInputStream(f));
+                  tmp.delete();
+                }
+              } catch (Exception ignored) {}
+              return null;
+            }
 
-                  tv.setOnTouchListener(new View.OnTouchListener() {
-                      float downRawX, downRawY, startX, startY;
+            private WebResourceResponse corsRes(String mime, String origin, InputStream in) {
+              Map<String, String> h = new HashMap<>();
+              h.put("Access-Control-Allow-Origin", origin != null && !origin.isEmpty() ? origin : "*");
+              h.put("Vary", "Origin");
+              h.put("Cache-Control", "public, max-age=31536000");
+              return new WebResourceResponse(mime, "UTF-8", 200, "OK", h, in);
+            }
 
-                      @Override
-                      public boolean onTouch(View v, MotionEvent event) {
-                          if (autoRunning) return false;
-                          switch (event.getActionMasked()) {
-                              case MotionEvent.ACTION_DOWN:
-                                  downRawX = event.getRawX();
-                                  downRawY = event.getRawY();
-                                  startX = v.getX();
-                                  startY = v.getY();
-                                  return true;
-                              case MotionEvent.ACTION_MOVE:
-                                  float nx = clamp(startX + (event.getRawX() - downRawX), 0, Math.max(0, root.getWidth() - targetSizePx));
-                                  float ny = clamp(startY + (event.getRawY() - downRawY), 0, Math.max(0, root.getHeight() - targetSizePx));
-                                  v.setX(nx);
-                                  v.setY(ny);
-                                  return true;
-                              case MotionEvent.ACTION_UP:
-                                  return true;
-                          }
-                          return false;
-                      }
-                  });
+            private String getMime(String p) {
+              if (p.endsWith(".png")) return "image/png";
+              if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
+              if (p.endsWith(".webp")) return "image/webp";
+              if (p.endsWith(".gif")) return "image/gif";
+              if (p.endsWith(".mp3")) return "audio/mpeg";
+              if (p.endsWith(".ogg")) return "audio/ogg";
+              if (p.endsWith(".wav")) return "audio/wav";
+              if (p.endsWith(".atlas")) return "application/json";
+              if (p.endsWith(".woff2")) return "font/woff2";
+              if (p.endsWith(".woff")) return "font/woff";
+              if (p.endsWith(".sk") || p.endsWith(".ani") || p.endsWith(".fnt") || p.endsWith(".bin")) return "application/octet-stream";
+              return null;
+            }
 
-                  targetViews.add(tv);
-                  autoPanel.bringToFront();
-                  autoFab.bringToFront();
+            private String sha256(String s) throws Exception {
+              byte[] d = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
+              StringBuilder sb = new StringBuilder(64);
+              for (byte b : d) sb.append(String.format("%02x", b));
+              return sb.toString();
+            }
+
+            private void trimCache() {
+              try {
+                File[] fs = cacheDir.listFiles();
+                if (fs == null || fs.length == 0) return;
+                long tot = 0; for (File f : fs) tot += f.length();
+                if (tot <= MAX_CACHE) return;
+                Arrays.sort(fs, Comparator.comparingLong(File::lastModified));
+                for (File f : fs) { if (tot <= TRIM_TO) break; long l = f.length(); if (f.delete()) tot -= l; }
+              } catch (Exception ignored) {}
+            }
+
+            private void applyImmersive() {
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                getWindow().setDecorFitsSystemWindows(false);
+                WindowInsetsController c = getWindow().getInsetsController();
+                if (c != null) {
+                  c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                  c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                }
+              } else {
+                getWindow().getDecorView().setSystemUiVisibility(5894);
               }
+            }
 
-              private void removeLastTargetPoint() {
-                  if (targetViews.isEmpty()) return;
-                  TextView last = targetViews.remove(targetViews.size() - 1);
-                  root.removeView(last);
-                  if (targetViews.isEmpty() && autoRunning) {
-                      stopAutoClick();
-                  }
-              }
+            private GradientDrawable bg(int c, int st, int r, int sw) {
+              GradientDrawable d = new GradientDrawable();
+              d.setColor(c); d.setCornerRadius(r); d.setStroke(sw, st); return d;
+            }
+            private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+            private float clamp(float v, float mn, float mx) { return Math.max(mn, Math.min(mx, v)); }
 
-              private void toggleAutoRun() {
-                  if (autoRunning) {
-                      stopAutoClick();
-                  } else {
-                      if (targetViews.isEmpty()) {
-                          addTargetPoint();
-                      }
-                      startAutoClick();
-                  }
-              }
-
-              private void startAutoClick() {
-                  autoRunning = true;
-                  currentTargetIndex = 0;
-                  playBtn.setText("❚❚ Dừng");
-                  playBtn.setBackground(makeRoundedBg(Color.parseColor("#DC2626"), Color.parseColor("#55FFFFFF"), dp(8), dp(1)));
-                  updateFabStyle();
-                  for (TextView tv : targetViews) updateTargetStyle(tv);
-                  autoHandler.removeCallbacks(autoClickRunnable);
-                  autoHandler.post(autoClickRunnable);
-              }
-
-              private void stopAutoClick() {
-                  autoRunning = false;
-                  autoHandler.removeCallbacks(autoClickRunnable);
-                  playBtn.setText("▶ Chạy");
-                  playBtn.setBackground(makeRoundedBg(Color.parseColor("#16A34A"), Color.parseColor("#55FFFFFF"), dp(8), dp(1)));
-                  updateFabStyle();
-                  for (TextView tv : targetViews) updateTargetStyle(tv);
-              }
-
-              private void updateFabStyle() {
-                  int fill = autoRunning ? Color.parseColor("#CC16A34A") : Color.parseColor("#CC141821");
-                  int stroke = autoRunning ? Color.parseColor("#86EFAC") : Color.parseColor("#FACC15");
-                  GradientDrawable d = new GradientDrawable();
-                  d.setShape(GradientDrawable.OVAL);
-                  d.setColor(fill);
-                  d.setStroke(dp(2), stroke);
-                  autoFab.setBackground(d);
-              }
-
-              private void updateTargetStyle(TextView tv) {
-                  int fill = autoRunning ? Color.parseColor("#5516A34A") : Color.parseColor("#88000000");
-                  int stroke = autoRunning ? Color.parseColor("#4ADE80") : Color.parseColor("#FACC15");
-                  GradientDrawable d = new GradientDrawable();
-                  d.setShape(GradientDrawable.OVAL);
-                  d.setColor(fill);
-                  d.setStroke(dp(2), stroke);
-                  tv.setBackground(d);
-                  tv.setAlpha(autoRunning ? 0.55f : 0.92f);
-              }
-
-              private void dispatchWebTap(final float x, final float y) {
-                  if (webView == null) return;
-                  final long downTime = SystemClock.uptimeMillis();
-                  MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0);
-                  webView.dispatchTouchEvent(down);
-                  down.recycle();
-
-                  autoHandler.postDelayed(() -> {
-                      if (webView == null) return;
-                      long upTime = SystemClock.uptimeMillis();
-                      MotionEvent up = MotionEvent.obtain(downTime, upTime, MotionEvent.ACTION_UP, x, y, 0);
-                      webView.dispatchTouchEvent(up);
-                      up.recycle();
-                  }, 35L);
-              }
-
-              private GradientDrawable makeRoundedBg(int fillColor, int strokeColor, int radiusPx, int strokePx) {
-                  GradientDrawable d = new GradientDrawable();
-                  d.setShape(GradientDrawable.RECTANGLE);
-                  d.setColor(fillColor);
-                  d.setCornerRadius(radiusPx);
-                  d.setStroke(strokePx, strokeColor);
-                  return d;
-              }
-
-              private int dp(int v) {
-                  return Math.round(v * getResources().getDisplayMetrics().density);
-              }
-
-              private float clamp(float val, float min, float max) {
-                  return Math.max(min, Math.min(max, val));
-              }
-
-              private LinearLayout buildErrorLayout() {
-                  LinearLayout box = new LinearLayout(this);
-                  box.setOrientation(LinearLayout.VERTICAL);
-                  box.setGravity(Gravity.CENTER);
-                  box.setBackgroundColor(Color.parseColor("#111318"));
-                  box.setPadding(60, 60, 60, 60);
-
-                  TextView msg = new TextView(this);
-                  msg.setText("Không thể kết nối máy chủ.\nKiểm tra mạng hoặc bật 1.1.1.1 rồi thử lại.");
-                  msg.setTextColor(Color.WHITE);
-                  msg.setTextSize(16);
-                  msg.setGravity(Gravity.CENTER);
-                  msg.setPadding(0, 0, 0, 40);
-                  box.addView(msg);
-
-                  Button retryBtn = new Button(this);
-                  retryBtn.setText("Thử kết nối lại");
-                  retryBtn.setOnClickListener(v -> {
-                      errorLayout.setVisibility(View.GONE);
-                      loadingBar.setVisibility(View.VISIBLE);
-                      webView.loadUrl(GAME_URL);
-                  });
-                  box.addView(retryBtn);
-
-                  Button clearBtn = new Button(this);
-                  clearBtn.setText("Xóa cache & tải lại");
-                  clearBtn.setOnClickListener(v -> {
-                      errorLayout.setVisibility(View.GONE);
-                      loadingBar.setVisibility(View.VISIBLE);
-                      Toast.makeText(this, "Đang dọn bộ nhớ đệm...", Toast.LENGTH_SHORT).show();
-                      new Thread(() -> {
-                          clearDiskCache();
-                          runOnUiThread(() -> {
-                              webView.clearCache(true);
-                              webView.loadUrl(GAME_URL);
-                          });
-                      }).start();
-                  });
-                  box.addView(clearBtn);
-                  return box;
-              }
-
-              private void setupWebView() {
-                  WebSettings s = webView.getSettings();
-                  s.setJavaScriptEnabled(true);
-                  s.setDomStorageEnabled(true);
-                  s.setDatabaseEnabled(true);
-                  s.setCacheMode(WebSettings.LOAD_DEFAULT);
-                  s.setMediaPlaybackRequiresUserGesture(false);
-                  s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-                  s.setUseWideViewPort(true);
-                  s.setLoadWithOverviewMode(true);
-                  s.setJavaScriptCanOpenWindowsAutomatically(true);
-                  userAgent = s.getUserAgentString();
-
-                  CookieManager cm = CookieManager.getInstance();
-                  cm.setAcceptCookie(true);
-                  cm.setAcceptThirdPartyCookies(webView, true);
-
-                  webView.setWebChromeClient(new WebChromeClient());
-                  webView.setWebViewClient(new WebViewClient() {
-                      @Override
-                      public void onPageFinished(WebView view, String url) {
-                          loadingBar.setVisibility(View.GONE);
-                      }
-
-                      @Override
-                      public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                          if (Build.VERSION.SDK_INT >= 23 && request != null && request.isForMainFrame()) {
-                              loadingBar.setVisibility(View.GONE);
-                              errorLayout.setVisibility(View.VISIBLE);
-                          }
-                      }
-
-                      @Override
-                      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                          Uri uri = request.getUrl();
-                          String scheme = uri.getScheme();
-                          if (scheme != null && !"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
-                              try {
-                                  startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                              } catch (Exception ignored) {}
-                              return true;
-                          }
-                          return false;
-                      }
-
-                      @Override
-                      public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                          return handleCachedRequest(request);
-                      }
-                  });
-              }
-
-              private WebResourceResponse handleCachedRequest(WebResourceRequest request) {
-                  if (request == null || request.getUrl() == null) return null;
-                  if (!"GET".equalsIgnoreCase(request.getMethod())) return null;
-
-                  Uri uri = request.getUrl();
-                  String scheme = uri.getScheme();
-                  String host = uri.getHost();
-                  if (scheme == null || host == null) return null;
-                  if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) return null;
-
-                  String lowerHost = host.toLowerCase(Locale.US);
-                  if (!lowerHost.equals("xbtamquocchien.com") && !lowerHost.endsWith(".xbtamquocchien.com")) {
-                      return null;
-                  }
-
-                  Map<String, String> reqHeaders = request.getRequestHeaders();
-                  if (reqHeaders != null) {
-                      for (String k : reqHeaders.keySet()) {
-                          if ("range".equalsIgnoreCase(k)) return null;
-                      }
-                  }
-
-                  String path = uri.getPath();
-                  if (path == null) return null;
-                  String mime = getCacheableMimeType(path.toLowerCase(Locale.US));
-                  if (mime == null) return null;
-
-                  String fullUrl = uri.toString();
-                  String origin = getHeaderIgnoreCase(reqHeaders, "Origin");
-                  File cacheFile = new File(cacheDir, sha256(fullUrl));
-
-                  if (cacheFile.exists() && cacheFile.length() > 0) {
-                      try {
-                          cacheFile.setLastModified(System.currentTimeMillis());
-                          return buildResponse(mime, origin, new FileInputStream(cacheFile));
-                      } catch (Exception ignored) {}
-                  }
-
-                  HttpURLConnection conn = null;
-                  File tmpFile = new File(cacheDir, cacheFile.getName() + "." + Thread.currentThread().getId() + ".tmp");
-                  try {
-                      conn = (HttpURLConnection) new URL(fullUrl).openConnection();
-                      conn.setInstanceFollowRedirects(true);
-                      conn.setConnectTimeout(10000);
-                      conn.setReadTimeout(15000);
-                      conn.setRequestMethod("GET");
-                      if (userAgent != null) conn.setRequestProperty("User-Agent", userAgent);
-                      String cookie = CookieManager.getInstance().getCookie(fullUrl);
-                      if (cookie != null) conn.setRequestProperty("Cookie", cookie);
-                      String referer = getHeaderIgnoreCase(reqHeaders, "Referer");
-                      if (referer != null) conn.setRequestProperty("Referer", referer);
-                      if (origin != null) conn.setRequestProperty("Origin", origin);
-
-                      if (conn.getResponseCode() == HttpURLConnection.HTTP_OK) {
-                          long expectedLen = -1;
-                          String cl = conn.getHeaderField("Content-Length");
-                          if (cl != null) {
-                              try { expectedLen = Long.parseLong(cl.trim()); } catch (Exception ignored) {}
-                          }
-
-                          InputStream in = conn.getInputStream();
-                          FileOutputStream out = new FileOutputStream(tmpFile);
-                          byte[] buf = new byte[16384];
-                          int n;
-                          long total = 0;
-                          while ((n = in.read(buf)) != -1) {
-                              out.write(buf, 0, n);
-                              total += n;
-                          }
-                          out.flush();
-                          out.close();
-                          in.close();
-
-                          if (total > 0 && (expectedLen <= 0 || total == expectedLen)) {
-                              if (cacheFile.exists()) {
-                                  tmpFile.delete();
-                              } else if (!tmpFile.renameTo(cacheFile)) {
-                                  tmpFile.delete();
-                              }
-                              if (cacheFile.exists() && cacheFile.length() > 0) {
-                                  return buildResponse(mime, origin, new FileInputStream(cacheFile));
-                              }
-                          } else {
-                              tmpFile.delete();
-                          }
-                      }
-                  } catch (Exception e) {
-                      if (tmpFile.exists()) tmpFile.delete();
-                  } finally {
-                      if (conn != null) conn.disconnect();
-                  }
-                  return null;
-              }
-
-              private WebResourceResponse buildResponse(String mime, String origin, InputStream data) {
-                  Map<String, String> headers = new HashMap<>();
-                  if (origin != null && !origin.isEmpty()) {
-                      headers.put("Access-Control-Allow-Origin", origin);
-                      headers.put("Access-Control-Allow-Credentials", "true");
-                      headers.put("Vary", "Origin");
-                  } else {
-                      headers.put("Access-Control-Allow-Origin", "*");
-                  }
-                  headers.put("Cache-Control", "public, max-age=31536000");
-                  String encoding = mime.startsWith("text/") ? "UTF-8" : null;
-                  return new WebResourceResponse(mime, encoding, 200, "OK", headers, data);
-              }
-
-              private String getCacheableMimeType(String p) {
-                  if (p.endsWith(".png")) return "image/png";
-                  if (p.endsWith(".jpg") || p.endsWith(".jpeg")) return "image/jpeg";
-                  if (p.endsWith(".webp")) return "image/webp";
-                  if (p.endsWith(".gif")) return "image/gif";
-                  if (p.endsWith(".bmp")) return "image/bmp";
-                  if (p.endsWith(".mp3")) return "audio/mpeg";
-                  if (p.endsWith(".ogg")) return "audio/ogg";
-                  if (p.endsWith(".wav")) return "audio/wav";
-                  if (p.endsWith(".m4a")) return "audio/mp4";
-                  if (p.endsWith(".ttf")) return "font/ttf";
-                  if (p.endsWith(".woff")) return "font/woff";
-                  if (p.endsWith(".woff2")) return "font/woff2";
-                  if (p.endsWith(".atlas") || p.endsWith(".fnt") || p.endsWith(".lh") || p.endsWith(".ls")) return "text/plain";
-                  if (p.endsWith(".sk") || p.endsWith(".bin") || p.endsWith(".ani") || p.endsWith(".lm") || p.endsWith(".ltc") || p.endsWith(".ktx")) return "application/octet-stream";
-                  return null;
-              }
-
-              private String getHeaderIgnoreCase(Map<String, String> map, String key) {
-                  if (map == null) return null;
-                  for (Map.Entry<String, String> e : map.entrySet()) {
-                      if (key.equalsIgnoreCase(e.getKey())) return e.getValue();
-                  }
-                  return null;
-              }
-
-              private String sha256(String s) {
-                  try {
-                      MessageDigest md = MessageDigest.getInstance("SHA-256");
-                      byte[] digest = md.digest(s.getBytes(StandardCharsets.UTF_8));
-                      StringBuilder sb = new StringBuilder();
-                      for (byte b : digest) sb.append(String.format("%02x", b));
-                      return sb.toString();
-                  } catch (Exception e) {
-                      return String.valueOf(s.hashCode());
-                  }
-              }
-
-              private void trimCacheIfNeeded() {
-                  File[] files = cacheDir.listFiles();
-                  if (files == null) return;
-                  long total = 0;
-                  for (File f : files) {
-                      if (f.getName().endsWith(".tmp")) {
-                          f.delete();
-                      } else {
-                          total += f.length();
-                      }
-                  }
-                  if (total <= MAX_CACHE_BYTES) return;
-                  Arrays.sort(files, new Comparator<File>() {
-                      @Override
-                      public int compare(File a, File b) {
-                          return Long.compare(a.lastModified(), b.lastModified());
-                      }
-                  });
-                  for (File f : files) {
-                      if (total <= TRIM_TARGET_BYTES) break;
-                      long len = f.length();
-                      if (f.delete()) total -= len;
-                  }
-              }
-
-              private void clearDiskCache() {
-                  File[] files = cacheDir.listFiles();
-                  if (files == null) return;
-                  for (File f : files) f.delete();
-              }
-
-              private void applyImmersiveMode() {
-                  if (Build.VERSION.SDK_INT >= 30) {
-                      getWindow().setDecorFitsSystemWindows(false);
-                      WindowInsetsController c = getWindow().getInsetsController();
-                      if (c != null) {
-                          c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-                          c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                      }
-                  } else {
-                      getWindow().getDecorView().setSystemUiVisibility(
-                              View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                                      | View.SYSTEM_UI_FLAG_FULLSCREEN
-                                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                                      | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                                      | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                                      | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
-                  }
-              }
-
-              @Override
-              public void onWindowFocusChanged(boolean hasFocus) {
-                  super.onWindowFocusChanged(hasFocus);
-                  if (hasFocus) applyImmersiveMode();
-              }
-
-              @Override
-              public void onBackPressed() {
-                  long now = System.currentTimeMillis();
-                  if (now - lastBackPress < 2000) {
-                      finish();
-                  } else {
-                      lastBackPress = now;
-                      Toast.makeText(this, "Bấm lần nữa để thoát game", Toast.LENGTH_SHORT).show();
-                  }
-              }
-
-              @Override
-              protected void onPause() {
-                  super.onPause();
-                  if (autoRunning) stopAutoClick();
-                  CookieManager.getInstance().flush();
-                  webView.onPause();
-              }
-
-              @Override
-              protected void onResume() {
-                  super.onResume();
-                  webView.onResume();
-              }
-
-              @Override
-              protected void onDestroy() {
-                  stopAutoClick();
-                  if (webView != null) webView.destroy();
-                  super.onDestroy();
-              }
+            @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) applyImmersive(); }
+            @Override public void onPause() { super.onPause(); if (running) stopRun(); CookieManager.getInstance().flush(); if (webView != null) webView.onPause(); }
+            @Override public void onResume() { super.onResume(); if (webView != null) webView.onResume(); }
+            @Override public void onBackPressed() {
+              long now = System.currentTimeMillis();
+              if (now - lastBack < 2000) finish();
+              else { lastBack = now; Toast.makeText(this, "Bấm lần nữa để thoát game", Toast.LENGTH_SHORT).show(); }
+            }
+            @Override protected void onDestroy() { stopRun(); if (webView != null) { webView.destroy(); webView = null; } super.onDestroy(); }
           }
           EOF
 
           python3 - << 'PYEOF'
-          import os
+          import glob, os
           from PIL import Image
-
-          exts = (".png", ".jpg", ".jpeg", ".webp")
-          candidates = [f for f in sorted(os.listdir(".")) if os.path.isfile(f) and f.lower().endswith(exts)]
-          priority = ["icon.png", "icon.jpg", "icon.jpeg", "logo.png", "ic_launcher.png", "app_icon.png"]
-          icon_src = None
-          for p in priority:
-              for c in candidates:
-                  if c.lower() == p:
-                      icon_src = c
-                      break
-              if icon_src:
-                  break
-          if not icon_src and candidates:
-              icon_src = candidates[0]
-
-          print("Auto-detected icon:", icon_src)
-          sizes = [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96), ("mipmap-xxhdpi", 144), ("mipmap-xxxhdpi", 192)]
-          resample = getattr(Image, "Resampling", Image).LANCZOS
-
-          for folder, sz in sizes:
-              d = f"app/src/main/res/{folder}"
-              os.makedirs(d, exist_ok=True)
-              p1 = f"{d}/ic_launcher.png"
-              p2 = f"{d}/ic_launcher_round.png"
-              if icon_src:
-                  im = Image.open(icon_src).convert("RGBA")
-                  w, h = im.size
-                  m = min(w, h)
-                  left = (w - m) // 2
-                  top = (h - m) // 2
-                  im = im.crop((left, top, left + m, top + m)).resize((sz, sz), resample)
-                  im.save(p1, "PNG")
-                  im.save(p2, "PNG")
-              else:
-                  im = Image.new("RGBA", (sz, sz), (184, 29, 19, 255))
-                  im.save(p1, "PNG")
-                  im.save(p2, "PNG")
+          cands = [p for pat in ("icon.png","icon.jpg","icon.jpeg","logo.png","*.png","*.jpg","*.jpeg") for p in sorted(glob.glob(pat)) if os.path.isfile(p) and not p.startswith("app/")]
+          src = cands[0] if cands else None
+          rs = getattr(Image, "Resampling", Image).LANCZOS
+          for fd, sz in [("mipmap-mdpi",48),("mipmap-hdpi",72),("mipmap-xhdpi",96),("mipmap-xxhdpi",144),("mipmap-xxxhdpi",192)]:
+            d = f"app/src/main/res/{fd}"; os.makedirs(d, exist_ok=True)
+            if src:
+              im = Image.open(src).convert("RGBA"); w, h = im.size; m = min(w, h)
+              im = im.crop(((w-m)//2, (h-m)//2, (w+m)//2, (h+m)//2)).resize((sz, sz), rs)
+            else:
+              im = Image.new("RGBA", (sz, sz), (184, 29, 29, 255))
+            im.save(f"{d}/ic_launcher.png", "PNG"); im.save(f"{d}/ic_launcher_round.png", "PNG")
           PYEOF
 
           rm -f app/release.keystore
-          keytool -genkey -v -keystore app/release.keystore -alias xbtamquoc -keyalg RSA -keysize 2048 -validity 10000 -storepass xbtamquoc -keypass xbtamquoc -dname "CN=XungBaTamQuoc, OU=Game, O=XBTQ, L=VN, S=VN, C=VN"
-
+          keytool -genkey -v -keystore app/release.keystore -alias xbtamquoc -keyalg RSA -keysize 2048 -validity 10000 -storepass xbtamquoc -keypass xbtamquoc -dname "CN=XungBaTamQuoc, OU=Game, O=XB, L=HN, S=HN, C=VN"
       - name: Build Signed Release APK
         run: gradle assembleRelease
-
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk XungBaTamQuoc-v3-AutoClick.apk
-
+        run: cp app/build/outputs/apk/release/app-release.apk XungBaTamQuoc-v4-AutoClick-Rotate.apk
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: XungBaTamQuoc-v3-AutoClick
-          path: XungBaTamQuoc-v3-AutoClick.apk
+          name: XungBaTamQuoc-v4-AutoClick-Rotate
+          path: XungBaTamQuoc-v4-AutoClick-Rotate.apk
